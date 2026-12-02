@@ -56,7 +56,12 @@ async function getConnection() {
   };
 }
 
-const pool = { query, execute: query, getConnection };
+const pool = {
+  query,
+  execute: query,
+  getConnection,
+  end: () => rawPool.end(),
+};
 
 /**
  * Uji koneksi saat startup (dipanggil dari server.ts).
