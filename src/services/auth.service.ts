@@ -1,6 +1,6 @@
 import { LoginDTO, GoogleLoginDTO } from '../dtos/auth.dto';
 import { IUserRepository } from '../repositories/user.repository.interface';
-import { UnauthorizedError } from '../errors/app.error';
+import { AppError, UnauthorizedError } from '../errors/app.error';
 import { PasswordUtil } from '../utils/password.util';
 import { JwtUtil } from '../utils/jwt.util';
 import { TokenRepository } from '../repositories/token.repository';
@@ -82,59 +82,8 @@ export class AuthService {
   /**
    * OAuth Login using Google ID Token
    */
-  async googleLogin(dto: GoogleLoginDTO): Promise<AuthResponseData> {
-    // In production environment, verify token using google-auth-library
-    const mockGooglePayload = {
-      googleId: 'google-sub-id-123456',
-      email: 'googleuser@example.com',
-      fullName: 'Google User',
-      avatarUrl: 'https://lh3.googleusercontent.com/a/mock-photo',
-    };
-
-    let user = await this.userRepository.findByGoogleId(mockGooglePayload.googleId);
-
-    if (!user) {
-      user = await this.userRepository.findByEmail(mockGooglePayload.email);
-    }
-
-    if (!user) {
-      user = await this.userRepository.create({
-        email: mockGooglePayload.email,
-        fullName: mockGooglePayload.fullName,
-        username: mockGooglePayload.email.split('@')[0],
-        roleTitle: 'User',
-        role: 'user',
-        status: 'Aktif',
-        googleId: mockGooglePayload.googleId,
-        avatarUrl: mockGooglePayload.avatarUrl,
-      });
-    }
-
-    if (user.status === 'Suspended') {
-      throw new UnauthorizedError('Akun Anda sedang dinonaktifkan (Suspended). Silakan hubungi administrator.');
-    }
-
-    const accessToken = JwtUtil.generateToken({
-      userId: user.id,
-      email: user.email,
-      fullName: user.fullName,
-      role: user.role ?? 'user',
-    });
-
-    return {
-      user: {
-        id: user.id,
-        email: user.email,
-        username: user.username,
-        fullName: user.fullName,
-        role: user.role ?? 'user',
-        access: user.role ?? 'user',
-        roleTitle: user.roleTitle,
-        status: user.status ?? 'Aktif',
-        avatarUrl: user.avatarUrl,
-      },
-      accessToken,
-    };
+  async googleLogin(_dto: GoogleLoginDTO): Promise<AuthResponseData> {
+    throw new AppError('Google OAuth belum dikonfigurasi.', 501);
   }
 
   async logout(token: { jti: string; exp: number }): Promise<void> {

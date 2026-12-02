@@ -26,7 +26,7 @@ UTS_KampungPolowijen/Backend/
 │   │   └── user.model.ts         # User Interface / Entity
 │   ├── repositories/
 │   │   ├── user.repository.interface.ts # Contract Interface Repository User
-│   │   └── user.repository.ts    # Implementation Repository User (Mock / Database)
+│   │   └── user.repository.ts    # Implementation Repository User (Database)
 │   ├── routes/
 │   │   ├── auth.routes.ts        # Endpoint Router /api/auth (Login & Google Login)
 │   │   └── index.ts              # Root Router API
@@ -114,7 +114,7 @@ Header akses admin dan logout: `Authorization: Bearer <accessToken>`.
 | `POST` | `/api/auth/login` | Login pengguna |
 | `POST` | `/api/auth/admin/login` | Login khas admin; pengguna bukan admin ditolak |
 | `POST` | `/api/auth/logout` | Batalkan token semasa |
-| `POST` | `/api/auth/google` | Login OAuth Google (mock sedia ada) |
+| `POST` | `/api/auth/google` | Belum tersedia; endpoint mengembalikan HTTP 501 |
 
 Kedua-dua endpoint login menerima JSON `{ "email": "...", "password": "..." }`.
 Respons login mengandungi `data.user` (termasuk `role`) dan `data.accessToken`.
@@ -151,6 +151,13 @@ Jumlah UMKM/event/paket ialah `null` jika jadual modul tersebut belum wujud.
 Jadual rutin menerima `name`, `day` (Senin hingga Minggu), `description`,
 `capacity`, `price`, dan `imageUrl`.
 
+Database schema dan migrasi tidak lagi memasukkan akun contoh. Untuk membuat
+akun admin awal, jalankan `npm run admin:create` setelah mengatur
+`ADMIN_EMAIL`, `ADMIN_NAME`, dan `ADMIN_PASSWORD` (minimal 12 karakter) di
+environment shell. Perintah ini membuat akun baru dan tidak mengubah akun yang
+sudah ada. Jangan memasukkan kredensial admin ke file sumber atau `.env` yang
+dikomit.
+
 Jalankan `database/migration_admin_content.sql` sekali pada database sedia ada
 untuk menyediakan jadual UMKM, event, dan paket yang belum tersedia. Jalankan
 `database/migration_routine_schedules.sql` untuk menambahkan jadual rutin mingguan.
@@ -158,50 +165,8 @@ Migrasi ini tidak memasukkan data seed. Jadual `packages` menyimpan nama, deskri
 durasi, kapasitas, harga, URL gambar, dan status aktif; `routine_schedules` menyimpan
 nama kegiatan, hari, deskripsi, kapasitas, harga, dan URL gambar.
 
-### Endpoint auth terdahulu
-
-### 1. Standard Login (Email & Password)
-- **URL**: `POST /api/auth/login`
-- **Headers**: `Content-Type: application/json`
-- **Request Body**:
-```json
-{
-  "email": "user@example.com",
-  "password": "password123"
-}
-```
-- **Response Success (200 OK)**:
-```json
-{
-  "success": true,
-  "message": "Login successful",
-  "data": {
-    "user": {
-      "id": "usr-001",
-      "email": "user@example.com",
-      "fullName": "Budi Santoso",
-      "avatarUrl": null
-    },
-    "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
-  }
-}
-```
-
-### 2. Google OAuth Login
-- **URL**: `POST /api/auth/google`
-- **Headers**: `Content-Type: application/json`
-- **Request Body**:
-```json
-{
-  "idToken": "google-id-token-sample-string"
-}
-```
+Google OAuth belum dikonfigurasi. Endpoint `/api/auth/google` menolak
+permintaan dengan HTTP 501 dan tidak membuat akun otomatis.
 
 ---
 
-## 🔑 Data Seed Default (Mock Data)
-
-| Email | Password | Role / Nama |
-|---|---|---|
-| `user@example.com` | `password123` | Budi Santoso |
-| `googleuser@example.com` | *(OAuth Google)* | Siti Rahma |

@@ -1,5 +1,5 @@
 import { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
-import { v4 as uuidv4 } from 'uuid';
+import { randomUUID } from 'crypto';
 import pool from '../config/database';
 import { User } from '../models/user.model';
 import { IUserRepository } from './user.repository.interface';
@@ -108,7 +108,7 @@ export class UserRepository implements IUserRepository {
    * Buat user baru di database.
    */
   async create(userData: Omit<User, 'id' | 'createdAt' | 'updatedAt'>): Promise<User> {
-    const newId = uuidv4();
+    const newId = randomUUID();
     const sql = `
       INSERT INTO users (id, email, password_hash, full_name, username, role_title, role, status, google_id, avatar_url)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)

@@ -1,5 +1,5 @@
 import { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
-import { v4 as uuidv4 } from 'uuid';
+import { randomUUID } from 'crypto';
 import pool from '../config/database';
 import { ConflictError, NotFoundError } from '../errors/app.error';
 import { UserRole, UserStatus } from '../models/user.model';
@@ -111,9 +111,7 @@ export class AdminRepository {
     const [rows] = await pool.query<UserRow[]>(
       `SELECT id, email, full_name, username, role_title, role, status, avatar_url, created_at, updated_at
        FROM users ${where}
-       ORDER BY 
-         CASE WHEN id REGEXP '^[0-9]+$' THEN CAST(id AS UNSIGNED) ELSE 999999 END ASC,
-         created_at ASC
+       ORDER BY updated_at DESC, created_at DESC, id DESC
        LIMIT ? OFFSET ?`,
       [...values, filters.limit, offset]
     );
@@ -142,7 +140,7 @@ export class AdminRepository {
     passwordHash: string;
     avatarUrl?: string | null;
   }): Promise<AdminUserItem> {
-    const id = uuidv4();
+    const id = randomUUID();
     const systemRole: UserRole = user.access ?? (user.role === 'admin' ? 'admin' : 'user');
     const roleTitle = user.roleTitle ?? user.role ?? (systemRole === 'admin' ? 'Super Admin' : 'User');
     const fullName = user.fullName ?? roleTitle;

@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { RowDataPacket, ResultSetHeader } from 'mysql2/promise';
-import { v4 as uuidv4 } from 'uuid';
+import { randomUUID } from 'crypto';
 import pool from '../config/database';
 import { cloudinaryStorageService, deleteStoredImage } from '../services/cloudinary-storage.service';
 import { storageService } from '../services/storage.service';
@@ -130,7 +130,7 @@ export class EventController {
         posterUrl = req.body.posterUrl;
       }
 
-      const id = uuidv4();
+      const id = randomUUID();
       const eventStatus = status || 'Upcoming';
 
       // Simpan URL Cloudinary langsung ke database MySQL

@@ -1,6 +1,6 @@
 import { NextFunction, Request, Response } from 'express';
 import { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
-import { v4 as uuidv4 } from 'uuid';
+import { randomUUID } from 'crypto';
 import pool from '../config/database';
 import { BadRequestError, NotFoundError } from '../errors/app.error';
 import {
@@ -61,7 +61,7 @@ export class RoutineScheduleController {
   create = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const data = parseValidatedInput(CreateRoutineScheduleSchema, req.body);
-      const id = uuidv4();
+      const id = randomUUID();
       const imageUrl = req.file
         ? (await cloudinaryStorageService.uploadFile(req.file, {
             folder: 'routine-schedules',

@@ -1,4 +1,4 @@
-import { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
+import { ResultSetHeader, RowDataPacket } from 'mysql2/promise'; // hanya untuk tipe
 import pool from '../config/database';
 
 interface RevokedTokenRow extends RowDataPacket {
@@ -8,7 +8,8 @@ interface RevokedTokenRow extends RowDataPacket {
 export class TokenRepository {
   async revoke(tokenId: string, expiresAt: Date): Promise<void> {
     await pool.query<ResultSetHeader>(
-      'INSERT INTO revoked_tokens (token_id, expires_at) VALUES (?, ?) ON DUPLICATE KEY UPDATE expires_at = VALUES(expires_at)',
+      `INSERT INTO revoked_tokens (token_id, expires_at) VALUES (?, ?)
+       ON CONFLICT (token_id) DO UPDATE SET expires_at = EXCLUDED.expires_at`,
       [tokenId, expiresAt]
     );
     await pool.query<ResultSetHeader>(

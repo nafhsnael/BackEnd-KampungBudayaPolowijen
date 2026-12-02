@@ -1,5 +1,5 @@
 import jwt, { SignOptions } from 'jsonwebtoken';
-import { v4 as uuidv4 } from 'uuid';
+import { randomUUID } from 'crypto';
 import { envConfig } from '../config/env.config';
 import { UnauthorizedError } from '../errors/app.error';
 
@@ -16,7 +16,7 @@ export class JwtUtil {
   static generateToken(payload: Omit<JwtPayload, 'jti' | 'exp'>): string {
     const options: SignOptions = {
       expiresIn: envConfig.JWT_EXPIRES_IN as SignOptions['expiresIn'],
-      jwtid: uuidv4(),
+      jwtid: randomUUID(),
     };
     return jwt.sign(payload, envConfig.JWT_SECRET, options);
   }

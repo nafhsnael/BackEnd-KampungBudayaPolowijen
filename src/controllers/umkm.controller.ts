@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { RowDataPacket, ResultSetHeader } from 'mysql2/promise';
-import { v4 as uuidv4 } from 'uuid';
+import { randomUUID } from 'crypto';
 import pool from '../config/database';
 import { cloudinaryStorageService, deleteStoredImage } from '../services/cloudinary-storage.service';
 import { ApiResponse } from '../utils/response.util';
@@ -105,7 +105,7 @@ export class UmkmController {
         imageUrl = req.body.imageUrl;
       }
 
-      const id = uuidv4();
+      const id = randomUUID();
       const parsedPrice = price;
 
       // Simpan URL Cloudinary langsung ke kolom image_url tabel MySQL

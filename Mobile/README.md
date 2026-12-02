@@ -36,8 +36,19 @@ Flutter di Android Emulator, jalankan API ini dan gunakan host bawaan
 flutter run --dart-define=MOBILE_API_BASE_URL=https://api.example.com/api/v1
 ```
 
-Pastikan API dan backend admin terhubung ke database `kampung_polowijen` yang
-sama.
+Pastikan nilai `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, dan `DB_NAME`
+di `.env` API mobile menunjuk ke database yang sama dengan backend admin
+(default keduanya `kampung_polowijen`). Aplikasi Flutter mengambil event,
+paket aktif, jadwal rutin, dan UMKM langsung dari API ini; data terbaru dimuat
+saat layar dibuka/dipilih kembali dan dapat dimuat ulang dengan menarik layar
+ke bawah. Perubahan admin tidak disalin ke database kedua.
+
+Autentikasi dan profil Flutter menggunakan endpoint `/auth/*` dan `/profile`;
+token akses dikirim sebagai Bearer token dan disimpan untuk sesi aplikasi.
+Banner, ulasan, artikel, kategori jelajah, dan aktivitas pemandu wisata belum
+memiliki endpoint backend. Aplikasi tidak mengirim atau menyimpan data contoh
+untuk fitur-fitur tersebut: bagian daftar menampilkan empty state, dan aksi
+yang memerlukan API menampilkan pesan bahwa fitur belum tersedia.
 
 ## Endpoint
 

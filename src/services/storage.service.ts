@@ -1,6 +1,6 @@
 import { put, del } from '@vercel/blob';
 import path from 'path';
-import { v4 as uuidv4 } from 'uuid';
+import { randomUUID } from 'crypto';
 import { envConfig } from '../config/env.config';
 import { AppError, BadRequestError } from '../errors/app.error';
 
@@ -54,7 +54,7 @@ export class StorageService {
     const folder = (options.folder || 'uploads').replace(/^\/+|\/+$/g, '');
     const ext = path.extname(file.originalname).toLowerCase() || '.png';
     const prefix = options.filenamePrefix ? `${options.filenamePrefix}-` : '';
-    const safeUniqueName = `${prefix}${Date.now()}-${uuidv4()}${ext}`;
+    const safeUniqueName = `${prefix}${Date.now()}-${randomUUID()}${ext}`;
     const pathname = `${folder}/${safeUniqueName}`;
 
     try {
@@ -92,7 +92,7 @@ export class StorageService {
     const token = this.getToken();
     const cleanFolder = folder.replace(/^\/+|\/+$/g, '');
     const ext = path.extname(originalName).toLowerCase() || '.bin';
-    const safeUniqueName = `${Date.now()}-${uuidv4()}${ext}`;
+    const safeUniqueName = `${Date.now()}-${randomUUID()}${ext}`;
     const pathname = `${cleanFolder}/${safeUniqueName}`;
 
     try {

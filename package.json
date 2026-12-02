@@ -8,17 +8,16 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "type-check": "tsc --noEmit",
-    "seed:umkm": "node scripts/seed-umkm.mjs",
-    "seed:events": "node scripts/seed-events.mjs",
-    "seed:packages": "node scripts/seed-packages.mjs",
+    "admin:create": "node scripts/create-admin.mjs",
     "migrate:routine-schedule-times": "node scripts/migrate-routine-schedule-times.mjs",
-    "seed:routine-schedules": "node scripts/seed-routine-schedules.mjs",
     "test": "npm run build && node --test tests/http-hardening.test.mjs"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.120.0",
     "@vercel/blob": "^2.8.2",
     "bcryptjs": "^2.4.3",
     "cloudinary": "^2.11.0",
@@ -30,6 +29,7 @@
     "jsonwebtoken": "^9.0.2",
     "multer": "^2.5.0",
     "mysql2": "^3.24.4",
+    "pg": "^8.23.1",
     "uuid": "^14.0.2",
     "zod": "^4.6.7"
   },
@@ -40,6 +40,7 @@
     "@types/jsonwebtoken": "^9.0.6",
     "@types/multer": "^2.3.0",
     "@types/node": "^20.12.7",
+    "@types/pg": "^8.23.1",
     "@types/uuid": "^10.0.0",
     "ts-node-dev": "^2.0.0",
     "typescript": "^5.4.5"
