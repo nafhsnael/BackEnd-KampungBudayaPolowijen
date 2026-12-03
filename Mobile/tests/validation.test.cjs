@@ -44,3 +44,22 @@ test('UMKM query applies default pagination and caps page size', () => {
   assert.deepEqual(umkmQuerySchema.parse({}), { page: 1, per_page: 10 });
   assert.equal(umkmQuerySchema.safeParse({ per_page: 51 }).success, false);
 });
+
+test('Postgres unique violations retain the existing duplicate-email response', () => {
+  const { errorHandler } = require('../dist/errors');
+  let response;
+  const res = {
+    status(status) {
+      response = { status };
+      return this;
+    },
+    json(body) {
+      response.body = body;
+    },
+  };
+  errorHandler({ code: '23505' }, {}, res, () => {});
+  assert.deepEqual(response, {
+    status: 422,
+    body: { message: 'Data sudah digunakan', errors: { email: ['Email sudah terdaftar'] } },
+  });
+});

@@ -40,16 +40,16 @@ export async function optionalAuth(req: Request, _res: Response, next: NextFunct
       throw new HttpError(401, 'Token autentikasi tidak valid');
     }
     const token = decoded as MobileToken;
-    const [rows] = await pool.query(
-      'SELECT 1 FROM revoked_tokens WHERE token_id = ? AND expires_at > CURRENT_TIMESTAMP LIMIT 1',
+    const { rows } = await pool.query(
+      'SELECT 1 FROM revoked_tokens WHERE token_id = $1 AND expires_at > CURRENT_TIMESTAMP LIMIT 1',
       [token.jti],
     );
-    if (Array.isArray(rows) && rows.length > 0) throw new HttpError(401, 'Token sudah dicabut');
-    const [users] = await pool.query(
-      'SELECT 1 FROM users WHERE id = ? AND status = ? LIMIT 1',
+    if (rows.length > 0) throw new HttpError(401, 'Token sudah dicabut');
+    const { rows: users } = await pool.query(
+      'SELECT 1 FROM users WHERE id = $1::uuid AND status = $2 LIMIT 1',
       [token.userId, 'Aktif'],
     );
-    if (!Array.isArray(users) || users.length === 0) {
+    if (users.length === 0) {
       throw new HttpError(401, 'Akun tidak aktif atau tidak ditemukan');
     }
 

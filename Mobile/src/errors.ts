@@ -36,7 +36,7 @@ export function errorHandler(
     return;
   }
 
-  if (isMysqlDuplicateError(error)) {
+  if (isPostgresUniqueViolation(error)) {
     res.status(422).json({
       message: 'Data sudah digunakan',
       errors: { email: ['Email sudah terdaftar'] },
@@ -57,9 +57,9 @@ export function errorHandler(
   res.status(500).json({ message: 'Terjadi kesalahan pada server' });
 }
 
-function isMysqlDuplicateError(error: unknown): error is { code: string } {
+function isPostgresUniqueViolation(error: unknown): error is { code: string } {
   return typeof error === 'object' && error !== null && 'code' in error
-    && (error as { code?: unknown }).code === 'ER_DUP_ENTRY';
+    && (error as { code?: unknown }).code === '23505';
 }
 
 function isMulterError(error: unknown): error is { code: string } {

@@ -2,20 +2,20 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { randomUUID } from 'node:crypto';
-import { RowDataPacket } from 'mysql2/promise';
+import { QueryResultRow } from 'pg';
 import { pool } from '../config/database';
 import { env } from '../config/env';
 import { HttpError } from '../errors';
 import { loginSchema, registerSchema } from '../dtos';
 import { requireAuth } from '../middleware/auth';
 
-interface UserRow extends RowDataPacket {
+interface UserRow extends QueryResultRow {
   id: string;
-  email: string;
-  full_name: string;
+  email: string | null;
+  full_name: string | null;
   password_hash: string | null;
   avatar_url: string | null;
-  status: string;
+  status: string | null;
 }
 
 const router = Router();
@@ -35,14 +35,14 @@ router.post('/register', async (req, res, next) => {
     const id = randomUUID();
     const passwordHash = await bcrypt.hash(input.password, 12);
 
-    await pool.execute(
+    await pool.query(
       `INSERT INTO users (id, email, password_hash, full_name, role, status)
-       VALUES (?, ?, ?, ?, 'user', 'Aktif')`,
+       VALUES ($1::uuid, $2, $3, $4, 'user', 'Aktif')`,
       [id, input.email, passwordHash, input.name],
     );
 
-    const [rows] = await pool.query<UserRow[]>(
-      'SELECT id, email, full_name, password_hash, avatar_url, status FROM users WHERE id = ?',
+    const { rows } = await pool.query<UserRow>(
+      'SELECT id, email, full_name, password_hash, avatar_url, status FROM users WHERE id = $1::uuid',
       [id],
     );
     res.status(201).json({ data: { user: publicUser(rows[0]) } });
@@ -54,13 +54,13 @@ router.post('/register', async (req, res, next) => {
 router.post('/login', async (req, res, next) => {
   try {
     const input = loginSchema.parse(req.body);
-    const [rows] = await pool.query<UserRow[]>(
+    const { rows } = await pool.query<UserRow>(
       `SELECT id, email, full_name, password_hash, avatar_url, status
-       FROM users WHERE email = ? LIMIT 1`,
+       FROM users WHERE email = $1 LIMIT 1`,
       [input.email],
     );
     const user = rows[0];
-    if (!user?.password_hash || !(await bcrypt.compare(input.password, user.password_hash))
+    if (!user?.email || !user.password_hash || !(await bcrypt.compare(input.password, user.password_hash))
       || user.status !== 'Aktif') {
       throw new HttpError(401, 'Email atau password salah');
     }
@@ -80,12 +80,12 @@ router.post('/logout', requireAuth, async (req, res, next) => {
   try {
     const token = req.mobileUser;
     if (!token?.jti || !token.exp) throw new HttpError(401, 'Token autentikasi tidak valid');
-    await pool.execute(
-      `INSERT INTO revoked_tokens (token_id, expires_at) VALUES (?, ?)
-       ON DUPLICATE KEY UPDATE expires_at = VALUES(expires_at)`,
+    await pool.query(
+      `INSERT INTO revoked_tokens (token_id, expires_at) VALUES ($1, $2)
+       ON CONFLICT (token_id) DO UPDATE SET expires_at = EXCLUDED.expires_at`,
       [token.jti, new Date(token.exp * 1000)],
     );
-    await pool.execute('DELETE FROM revoked_tokens WHERE expires_at <= CURRENT_TIMESTAMP');
+    await pool.query('DELETE FROM revoked_tokens WHERE expires_at <= CURRENT_TIMESTAMP');
     res.json({ data: null });
   } catch (error) {
     next(error);

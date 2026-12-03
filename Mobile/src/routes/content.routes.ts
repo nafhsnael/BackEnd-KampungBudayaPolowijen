@@ -1,8 +1,8 @@
 import { Router } from 'express';
-import { RowDataPacket } from 'mysql2/promise';
+import { QueryResultRow } from 'pg';
 import { pool } from '../config/database';
 
-interface EventRow extends RowDataPacket {
+interface EventRow extends QueryResultRow {
   id: string;
   name: string;
   description: string | null;
@@ -13,7 +13,7 @@ interface EventRow extends RowDataPacket {
   status: string;
 }
 
-interface PackageRow extends RowDataPacket {
+interface PackageRow extends QueryResultRow {
   id: string;
   name: string;
   description: string | null;
@@ -24,7 +24,7 @@ interface PackageRow extends RowDataPacket {
   isActive: number | boolean;
 }
 
-interface RoutineScheduleRow extends RowDataPacket {
+interface RoutineScheduleRow extends QueryResultRow {
   id: string;
   name: string;
   day: string;
@@ -40,10 +40,10 @@ const router = Router();
 
 router.get('/events', async (_req, res, next) => {
   try {
-    const [rows] = await pool.query<EventRow[]>(
+    const { rows } = await pool.query<EventRow>(
       `SELECT id, name, description,
-              DATE_FORMAT(event_date, '%Y-%m-%d') AS eventDate,
-              capacity, price, poster_url AS posterUrl, status
+              event_date::text AS "eventDate",
+              capacity, price, poster_url AS "posterUrl", status
        FROM events
        ORDER BY event_date ASC, created_at DESC`,
     );
@@ -62,9 +62,9 @@ router.get('/events', async (_req, res, next) => {
 
 router.get('/packages', async (_req, res, next) => {
   try {
-    const [rows] = await pool.query<PackageRow[]>(
+    const { rows } = await pool.query<PackageRow>(
       `SELECT id, name, description, duration, capacity, price,
-              image_url AS imageUrl, is_active AS isActive
+              image_url AS "imageUrl", is_active AS "isActive"
        FROM packages
        ORDER BY created_at DESC`,
     );
@@ -85,13 +85,21 @@ router.get('/packages', async (_req, res, next) => {
 
 router.get('/routine-schedules', async (_req, res, next) => {
   try {
-    const [rows] = await pool.query<RoutineScheduleRow[]>(
-      `SELECT id, name, day, TIME_FORMAT(start_time, '%H:%i') AS startTime,
-              TIME_FORMAT(end_time, '%H:%i') AS endTime, description, capacity,
-              price, image_url AS imageUrl
+    const { rows } = await pool.query<RoutineScheduleRow>(
+      `SELECT id, name, day, to_char(start_time, 'HH24:MI') AS "startTime",
+              to_char(end_time, 'HH24:MI') AS "endTime", description, capacity,
+              price, image_url AS "imageUrl"
        FROM routine_schedules
-       ORDER BY FIELD(day, 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'),
-                name ASC`,
+       ORDER BY CASE day
+                  WHEN 'Senin' THEN 1
+                  WHEN 'Selasa' THEN 2
+                  WHEN 'Rabu' THEN 3
+                  WHEN 'Kamis' THEN 4
+                  WHEN 'Jumat' THEN 5
+                  WHEN 'Sabtu' THEN 6
+                  WHEN 'Minggu' THEN 7
+                  ELSE 8
+                END, name ASC`,
     );
     res.json({
       data: rows.map((row) => ({

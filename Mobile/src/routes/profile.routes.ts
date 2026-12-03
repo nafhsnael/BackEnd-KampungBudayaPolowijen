@@ -1,17 +1,17 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import multer from 'multer';
-import { RowDataPacket } from 'mysql2/promise';
+import { QueryResultRow } from 'pg';
 import { pool } from '../config/database';
 import { changePasswordSchema, profileSchema } from '../dtos';
 import { HttpError } from '../errors';
 import { requireAuth } from '../middleware/auth';
 import { uploadProfilePhoto } from '../services/storage.service';
 
-interface ProfileRow extends RowDataPacket {
+interface ProfileRow extends QueryResultRow {
   id: string;
-  email: string;
-  full_name: string;
+  email: string | null;
+  full_name: string | null;
   avatar_url: string | null;
   password_hash: string | null;
   created_at: Date;
@@ -40,9 +40,9 @@ const upload = multer({
 
 router.get('/', requireAuth, async (req, res, next) => {
   try {
-    const [rows] = await pool.query<ProfileRow[]>(
+    const { rows } = await pool.query<ProfileRow>(
       `SELECT id, email, full_name, avatar_url, created_at
-       FROM users WHERE id = ? LIMIT 1`,
+       FROM users WHERE id = $1::uuid LIMIT 1`,
       [req.mobileUser!.userId],
     );
     const user = rows[0];
@@ -69,8 +69,8 @@ router.patch('/', requireAuth, upload.single('photo'), async (req, res, next) =>
         name: ['Isi nama atau unggah foto profil'],
       });
     }
-    const [rows] = await pool.query<ProfileRow[]>(
-      'SELECT id, email, full_name, avatar_url, created_at FROM users WHERE id = ? LIMIT 1',
+    const { rows } = await pool.query<ProfileRow>(
+      'SELECT id, email, full_name, avatar_url, created_at FROM users WHERE id = $1::uuid LIMIT 1',
       [req.mobileUser!.userId],
     );
     const existing = rows[0];
@@ -79,8 +79,8 @@ router.patch('/', requireAuth, upload.single('photo'), async (req, res, next) =>
     const photoUrl = req.file
       ? await uploadProfilePhoto(req.file, existing.id)
       : existing.avatar_url;
-    await pool.execute(
-      'UPDATE users SET full_name = ?, avatar_url = ? WHERE id = ?',
+    await pool.query(
+      'UPDATE users SET full_name = $1, avatar_url = $2 WHERE id = $3::uuid',
       [input.name ?? existing.full_name, photoUrl, existing.id],
     );
     res.json({
@@ -99,8 +99,8 @@ router.patch('/', requireAuth, upload.single('photo'), async (req, res, next) =>
 router.put('/password', requireAuth, async (req, res, next) => {
   try {
     const input = changePasswordSchema.parse(req.body);
-    const [rows] = await pool.query<ProfileRow[]>(
-      'SELECT id, email, full_name, avatar_url, password_hash, created_at FROM users WHERE id = ? LIMIT 1',
+    const { rows } = await pool.query<ProfileRow>(
+      'SELECT id, email, full_name, avatar_url, password_hash, created_at FROM users WHERE id = $1::uuid LIMIT 1',
       [req.mobileUser!.userId],
     );
     const user = rows[0];
@@ -110,7 +110,7 @@ router.put('/password', requireAuth, async (req, res, next) => {
     }
 
     const passwordHash = await bcrypt.hash(input.password, 12);
-    await pool.execute('UPDATE users SET password_hash = ? WHERE id = ?', [passwordHash, user.id]);
+    await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2::uuid', [passwordHash, user.id]);
     res.json({ data: null });
   } catch (error) {
     next(error);

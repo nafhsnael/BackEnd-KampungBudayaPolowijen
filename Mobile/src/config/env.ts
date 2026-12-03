@@ -8,11 +8,8 @@ const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
   JWT_EXPIRES_IN: z.string().default('1d'),
-  DB_HOST: z.string().default('localhost'),
-  DB_PORT: z.coerce.number().int().min(1).max(65535).default(3306),
-  DB_USER: z.string().min(1),
-  DB_PASSWORD: z.string().default(''),
-  DB_NAME: z.string().min(1),
+  DATABASE_URL: z.string().url(),
+  DB_POOL_MAX: z.coerce.number().int().min(1).max(5).default(2),
   BLOB_READ_WRITE_TOKEN: z.string().optional(),
   CORS_ORIGINS: z.string().optional(),
 });
