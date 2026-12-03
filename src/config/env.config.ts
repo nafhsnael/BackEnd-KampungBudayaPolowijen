@@ -19,12 +19,17 @@ const envSchema = z.object({
   AUTH_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1).default(15 * 60 * 1000),
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(10),
 
-  // ── MySQL Database ─────────────────────────────────────────
-  DB_HOST:     z.string().default('localhost'),
-  DB_PORT:     z.string().default('3306').transform((val) => parseInt(val, 10)),
-  DB_USER:     z.string().min(1, 'DB_USER is required'),
-  DB_PASSWORD: z.string().default(''),
-  DB_NAME:     z.string().min(1, 'DB_NAME is required'),
+  // ── Database (Supabase / Postgres) ─────────────────────────
+  // Connection string Supabase (Transaction pooler untuk Vercel).
+  DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
+
+  // Sisa konfigurasi MySQL lama: tidak dipakai lagi, dibiarkan opsional
+  // supaya kode lain yang masih mengimpor envConfig.DB_* tidak error.
+  DB_HOST:     z.string().optional(),
+  DB_PORT:     z.coerce.number().optional(),
+  DB_USER:     z.string().optional(),
+  DB_PASSWORD: z.string().optional(),
+  DB_NAME:     z.string().optional(),
 
   // ── Vercel Blob Storage ─────────────────────────────────────
   BLOB_READ_WRITE_TOKEN: z.string().optional(),
