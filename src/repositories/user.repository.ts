@@ -5,7 +5,8 @@ import { User } from '../models/user.model';
 import { IUserRepository } from './user.repository.interface';
 
 /**
- * Tipe internal yang merepresentasikan baris dari tabel `users` di MySQL.
+ * Tipe internal yang merepresentasikan baris dari tabel `users` (PostgreSQL).
+ * `pg` mengembalikan nama kolom apa adanya (lowercase snake_case).
  */
 interface UserRow extends RowDataPacket {
   id:            string;
@@ -33,7 +34,7 @@ function mapRowToUser(row: UserRow): User {
     role:      row.role,
     access:    row.role,
     status:    row.status ?? 'Aktif',
-    password:  row.password_hash ?? undefined,
+    password:  row.password_hash?.trim() || undefined,
     googleId:  row.google_id   ?? undefined,
     avatarUrl: row.avatar_url  ?? undefined,
     createdAt: row.created_at,
@@ -55,7 +56,7 @@ export class UserRepository implements IUserRepository {
     const sql = `
       SELECT ${SELECT_FIELDS}
       FROM users
-      WHERE email = ?
+      WHERE LOWER(TRIM(email)) = LOWER(TRIM(?))
       LIMIT 1
     `;
     const [rows] = await pool.query<UserRow[]>(sql, [email]);
@@ -69,7 +70,7 @@ export class UserRepository implements IUserRepository {
     const sql = `
       SELECT ${SELECT_FIELDS}
       FROM users
-      WHERE username = ?
+      WHERE LOWER(TRIM(username)) = LOWER(TRIM(?))
       LIMIT 1
     `;
     const [rows] = await pool.query<UserRow[]>(sql, [username]);

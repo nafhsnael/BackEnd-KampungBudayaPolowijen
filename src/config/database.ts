@@ -17,10 +17,34 @@ if (!connectionString) {
   throw new Error('DATABASE_URL belum diatur (gunakan connection string Session pooler Supabase)');
 }
 
+function resolveSsl(connectionString: string): { rejectUnauthorized: boolean } | undefined {
+  try {
+    const url = new URL(connectionString);
+    const sslMode = url.searchParams.get('sslmode')?.toLowerCase();
+
+    if (sslMode === 'disable') {
+      return undefined;
+    }
+    if (sslMode) {
+      // Supabase pooler memakai certificate chain sendiri; jangan verifikasi CA
+      // agar tidak gagal dengan UNABLE_TO_VERIFY_LEAF_SIGNATURE di Vercel.
+      return { rejectUnauthorized: false };
+    }
+
+    const isLocal = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+    return isLocal ? undefined : { rejectUnauthorized: false };
+  } catch {
+    return { rejectUnauthorized: false };
+  }
+}
+
 const rawPool = new Pool({
   connectionString,
-  ssl: { rejectUnauthorized: false }, // Supabase mewajibkan SSL
-max: Number(process.env.DB_POOL_MAX ?? 10),
+  ssl: resolveSsl(connectionString),
+  max: Number(process.env.DB_POOL_MAX ?? 10),
+  connectionTimeoutMillis: Number(process.env.DB_CONNECT_TIMEOUT_MS ?? 10000),
+  idleTimeoutMillis: Number(process.env.DB_IDLE_TIMEOUT_MS ?? 30000),
+  keepAlive: true,
 });
 
 function toPg(sql: string): string {

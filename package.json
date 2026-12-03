@@ -10,7 +10,7 @@
     "type-check": "tsc --noEmit",
     "admin:create": "node scripts/create-admin.mjs",
     "migrate:routine-schedule-times": "node scripts/migrate-routine-schedule-times.mjs",
-    "test": "npm run build && node --test tests/http-hardening.test.mjs"
+    "test": "npm run build && node --test tests/http-hardening.test.mjs tests/auth-login.test.mjs"
   },
   "keywords": [],
   "author": "",
