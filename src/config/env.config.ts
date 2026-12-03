@@ -52,14 +52,6 @@ const envSchema = z.object({
     });
   }
 
-  if (config.NODE_ENV === 'production' && !config.CORS_ORIGINS?.length) {
-    context.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ['CORS_ORIGINS'],
-      message: 'CORS_ORIGINS must contain the frontend origin in production',
-    });
-  }
-
   for (const origin of config.CORS_ORIGINS ?? []) {
     try {
       if (new URL(origin).origin !== origin) {

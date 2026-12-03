@@ -69,8 +69,8 @@ export class EventController {
 
       const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
       const [rows] = await pool.query<EventRow[]>(
-        `SELECT id, name, description, DATE_FORMAT(event_date, '%Y-%m-%d') AS eventDate, capacity, price, 
-                poster_url AS posterUrl, status, created_at, updated_at
+        `SELECT id, name, description, TO_CHAR(event_date, 'YYYY-MM-DD') AS "eventDate", capacity, price, 
+                poster_url AS "posterUrl", status, created_at, updated_at
          FROM events ${whereSql} ORDER BY event_date ASC`,
         values
       );
@@ -92,8 +92,8 @@ export class EventController {
   getById = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const [rows] = await pool.query<EventRow[]>(
-        `SELECT id, name, description, DATE_FORMAT(event_date, '%Y-%m-%d') AS eventDate, capacity, price, 
-                poster_url AS posterUrl, status, created_at, updated_at
+        `SELECT id, name, description, TO_CHAR(event_date, 'YYYY-MM-DD') AS "eventDate", capacity, price, 
+                poster_url AS "posterUrl", status, created_at, updated_at
          FROM events WHERE id = ?`,
         [req.params.id]
       );
@@ -173,7 +173,8 @@ export class EventController {
       }
 
       const [existingRows] = await pool.query<EventRow[]>(
-        `SELECT id, name, description, event_date, capacity, price, poster_url, status 
+        `SELECT id, name, description, TO_CHAR(event_date, 'YYYY-MM-DD') AS event_date,
+                capacity, price, poster_url, status
          FROM events WHERE id = ?`,
         [req.params.id]
       );

@@ -42,18 +42,23 @@ export class AuthService {
       throw new UnauthorizedError('Invalid email or password');
     }
 
-    if (adminOnly && user.role !== 'admin') {
-      throw new UnauthorizedError('Akun ini tidak memiliki hak akses administrator');
-    }
-
-    if (user.status === 'Suspended') {
-      throw new UnauthorizedError('Akun Anda sedang dinonaktifkan (Suspended). Silakan hubungi administrator.');
-    }
-
     const isPasswordValid = await PasswordUtil.compare(dto.password, user.password);
 
     if (!isPasswordValid) {
       throw new UnauthorizedError('Invalid email or password');
+    }
+
+    if (adminOnly) {
+      if (user.role !== 'admin') {
+        throw new UnauthorizedError('Akun ini tidak memiliki hak akses administrator');
+      }
+      if (user.status !== 'Aktif') {
+        throw new UnauthorizedError('Akun administrator sedang tidak aktif (Suspended). Silakan hubungi administrator.');
+      }
+    }
+
+    if (user.status === 'Suspended') {
+      throw new UnauthorizedError('Akun Anda sedang dinonaktifkan (Suspended). Silakan hubungi administrator.');
     }
 
     const accessToken = JwtUtil.generateToken({

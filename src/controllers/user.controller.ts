@@ -29,8 +29,8 @@ export class UserController {
       if (!userId) throw new UnauthorizedError();
 
       const [rows] = await pool.query<UserRow[]>(
-        `SELECT id, email, full_name AS fullName, username, role_title AS roleTitle, 
-                role, status, avatar_url AS avatarUrl, created_at AS createdAt, updated_at AS updatedAt 
+        `SELECT id, email, full_name AS "fullName", username, role_title AS "roleTitle", 
+                role, status, avatar_url AS "avatarUrl", created_at AS "createdAt", updated_at AS "updatedAt" 
          FROM users WHERE id = ?`,
         [userId]
       );

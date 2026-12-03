@@ -5,6 +5,7 @@ process.env.NODE_ENV = 'production';
 process.env.CORS_ORIGINS = 'http://localhost:3000';
 process.env.API_RATE_LIMIT_MAX = '100';
 process.env.AUTH_RATE_LIMIT_MAX = '2';
+process.env.DATABASE_URL ??= 'postgresql://postgres:postgres@127.0.0.1:5432/postgres';
 
 const originalConsole = {
   log: console.log,

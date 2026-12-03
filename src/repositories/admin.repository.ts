@@ -23,7 +23,7 @@ interface CountRow extends RowDataPacket {
 
 interface TableRow extends RowDataPacket {
   table_name: string;
-  has_active_column: number;
+  has_active_column: boolean;
 }
 
 export interface AdminUserItem {
@@ -57,12 +57,13 @@ function mapUser(row: UserRow): AdminUserItem {
 }
 
 function throwIfDuplicate(error: unknown): never {
-  if (
-    typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    error.code === 'ER_DUP_ENTRY'
-  ) {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? (error as { code?: unknown }).code
+      : undefined;
+
+  // 23505 = unique_violation (PostgreSQL/Supabase), ER_DUP_ENTRY = MySQL legacy.
+  if (code === '23505' || code === 'ER_DUP_ENTRY') {
     throw new ConflictError('User dengan email atau username ini sudah terdaftar');
   }
   throw error;
@@ -103,7 +104,7 @@ export class AdminRepository {
 
     const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
     const [countRows] = await pool.query<CountRow[]>(
-      `SELECT COUNT(*) AS total FROM users ${where}`,
+      `SELECT COUNT(*)::int AS total FROM users ${where}`,
       values
     );
 
@@ -235,13 +236,13 @@ export class AdminRepository {
     activePackages: number | null;
   }> {
     const [users] = await pool.query<CountRow[]>(
-      'SELECT COUNT(*) AS total FROM users'
+      'SELECT COUNT(*)::int AS total FROM users'
     );
     const [tables] = await pool.query<TableRow[]>(
       `SELECT table_name,
-              MAX(column_name = 'is_active') AS has_active_column
+              BOOL_OR(column_name = 'is_active') AS has_active_column
        FROM information_schema.columns
-       WHERE table_schema = DATABASE()
+       WHERE table_schema = current_schema()
          AND table_name IN ('umkm', 'events', 'packages')
        GROUP BY table_name`
     );
@@ -249,9 +250,9 @@ export class AdminRepository {
     const countTable = async (table: string, activeOnly = false): Promise<number | null> => {
       const metadata = existing.get(table);
       if (!metadata || (activeOnly && !metadata.has_active_column)) return null;
-      const condition = activeOnly ? ' WHERE is_active = 1' : '';
+      const condition = activeOnly ? ' WHERE is_active::int = 1' : '';
       const [rows] = await pool.query<CountRow[]>(
-        `SELECT COUNT(*) AS total FROM \`${table}\`${condition}`
+        `SELECT COUNT(*)::int AS total FROM "${table}"${condition}`
       );
       return rows[0].total;
     };

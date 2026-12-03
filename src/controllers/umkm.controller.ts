@@ -42,7 +42,7 @@ export class UmkmController {
 
       const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
       const [rows] = await pool.query<UmkmRow[]>(
-        `SELECT id, name, category, description, price, image_url AS imageUrl, created_at, updated_at
+        `SELECT id, name, category, description, price, image_url AS "imageUrl", created_at, updated_at
          FROM umkm ${whereSql} ORDER BY created_at DESC`,
         values
       );
@@ -64,7 +64,7 @@ export class UmkmController {
   getById = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const [rows] = await pool.query<UmkmRow[]>(
-        `SELECT id, name, category, description, price, image_url AS imageUrl, created_at, updated_at
+        `SELECT id, name, category, description, price, image_url AS "imageUrl", created_at, updated_at
          FROM umkm WHERE id = ?`,
         [req.params.id]
       );

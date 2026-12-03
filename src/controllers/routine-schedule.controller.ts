@@ -37,7 +37,16 @@ function mapSchedule(row: RoutineScheduleRow) {
   };
 }
 
-const dayOrder = `FIELD(day, 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu')`;
+const dayOrder = `CASE day
+  WHEN 'Senin' THEN 1
+  WHEN 'Selasa' THEN 2
+  WHEN 'Rabu' THEN 3
+  WHEN 'Kamis' THEN 4
+  WHEN 'Jumat' THEN 5
+  WHEN 'Sabtu' THEN 6
+  WHEN 'Minggu' THEN 7
+  ELSE 8
+END`;
 
 export class RoutineScheduleController {
   list = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
