@@ -94,6 +94,15 @@ request logger. Setiap respons membawa `X-Request-ID` untuk korelasi log.
 
 Endpoint unggah `/api/upload` sekarang memerlukan autentikasi dan role `admin`.
 
+### Koneksi TLS Supabase
+
+`DATABASE_SSL_CA` menerima sertifikat root PEM dari **Supabase Dashboard >
+Database Settings > SSL Configuration > Download Certificate**. Atur nilainya
+di environment Vercel untuk backend production. Koneksi remote selalu
+memverifikasi sertifikat server; jangan gunakan `sslmode=no-verify` atau
+menonaktifkan validasi TLS. Sertifikat CA diberikan melalui opsi TLS `ca` agar
+parameter SSL pada `DATABASE_URL` tidak menimpa konfigurasi verifikasi.
+
 Jalankan pemeriksaan build dan tes HTTP dengan:
 
 ```bash

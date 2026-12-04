@@ -22,6 +22,7 @@ const envSchema = z.object({
   // ── Database (Supabase / Postgres) ─────────────────────────
   // Connection string Supabase (Transaction pooler untuk Vercel).
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
+  DATABASE_SSL_CA: z.string().optional(),
 
   // Sisa konfigurasi MySQL lama: tidak dipakai lagi, dibiarkan opsional
   // supaya kode lain yang masih mengimpor envConfig.DB_* tidak error.

@@ -127,9 +127,14 @@ test('Flutter Web API preflight allows auth headers and the requested method', a
 });
 
 test('remote database connections verify TLS certificates', () => {
+  const ca = '-----BEGIN CERTIFICATE-----\nexample\n-----END CERTIFICATE-----';
   assert.deepEqual(
     resolveSsl('postgresql://db.example.test:5432/app?sslmode=require'),
     { rejectUnauthorized: true },
+  );
+  assert.deepEqual(
+    resolveSsl('postgresql://db.example.test:5432/app', ca),
+    { rejectUnauthorized: true, ca },
   );
   assert.deepEqual(
     resolveSsl('postgresql://db.example.test:5432/app?sslmode=disable'),
@@ -139,11 +144,13 @@ test('remote database connections verify TLS certificates', () => {
     resolveSsl('postgresql://localhost:5432/app?sslmode=disable'),
     undefined,
   );
-  assert.equal(
-    new URL(secureConnectionString('postgresql://db.example.test/app?sslmode=no-verify'))
-      .searchParams.get('sslmode'),
-    'verify-full',
+  const normalizedUrl = new URL(
+    secureConnectionString(
+      'postgresql://db.example.test/app?sslmode=no-verify&sslrootcert=%2Ftmp%2Froot.crt'
+    ),
   );
+  assert.equal(normalizedUrl.searchParams.has('sslmode'), false);
+  assert.equal(normalizedUrl.searchParams.has('sslrootcert'), false);
 });
 
 test('untrusted request IDs are replaced and sensitive headers are not logged', async () => {

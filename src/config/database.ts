@@ -17,34 +17,47 @@ if (!connectionString) {
   throw new Error('DATABASE_URL belum diatur (gunakan connection string Session pooler Supabase)');
 }
 
+const databaseSslCa = process.env.DATABASE_SSL_CA?.replace(/\\n/g, '\n').trim() ?? '';
+if (!databaseSslCa) {
+  console.error(
+    'DATABASE_SSL_CA kosong. Atur sertifikat root PEM Supabase agar koneksi database dapat memverifikasi sertifikat TLS.'
+  );
+}
+
 export function secureConnectionString(connectionString: string): string {
   const url = new URL(connectionString);
-  const isLocal = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
-  const sslMode = url.searchParams.get('sslmode')?.toLowerCase();
-
-  if (isLocal && (!sslMode || sslMode === 'disable')) {
-    return connectionString;
+  for (const parameter of [
+    'sslmode',
+    'sslrootcert',
+    'sslcert',
+    'sslkey',
+    'uselibpqcompat',
+  ]) {
+    url.searchParams.delete(parameter);
   }
-
-  url.searchParams.set('sslmode', 'verify-full');
-  url.searchParams.delete('uselibpqcompat');
   return url.toString();
 }
 
-export function resolveSsl(connectionString: string): { rejectUnauthorized: true } | undefined {
+export function resolveSsl(
+  connectionString: string,
+  ca?: string
+): { ca?: string; rejectUnauthorized: true } | undefined {
   const url = new URL(connectionString);
   const isLocal = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
   const sslMode = url.searchParams.get('sslmode')?.toLowerCase();
-
   if (isLocal && (!sslMode || sslMode === 'disable')) {
     return undefined;
   }
-  return { rejectUnauthorized: true };
+  const normalizedCa = ca?.replace(/\\n/g, '\n').trim();
+  return {
+    rejectUnauthorized: true,
+    ...(normalizedCa ? { ca: normalizedCa } : {}),
+  };
 }
 
 const rawPool = new Pool({
   connectionString: secureConnectionString(connectionString),
-  ssl: resolveSsl(connectionString),
+  ssl: { ca: databaseSslCa, rejectUnauthorized: true },
   max: Number(process.env.DB_POOL_MAX ?? 10),
   connectionTimeoutMillis: Number(process.env.DB_CONNECT_TIMEOUT_MS ?? 10000),
   idleTimeoutMillis: Number(process.env.DB_IDLE_TIMEOUT_MS ?? 30000),
