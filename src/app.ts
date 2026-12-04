@@ -27,6 +27,8 @@ const DEFAULT_ALLOWED_ORIGINS = [
 const allowedOrigins = Array.from(
   new Set([...DEFAULT_ALLOWED_ORIGINS, ...(envConfig.CORS_ORIGINS ?? [])])
 );
+const isLocalWebOrigin = (origin: string): boolean =>
+  /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
 
 app.set('trust proxy', envConfig.TRUST_PROXY_HOPS);
 
@@ -35,7 +37,7 @@ app.use(requestLoggerMiddleware);
 app.use(helmet());
 app.use(cors({
   origin: (origin, callback) => {
-    if (!origin || allowedOrigins.includes(origin)) {
+    if (!origin || allowedOrigins.includes(origin) || isLocalWebOrigin(origin)) {
       callback(null, true);
       return;
     }

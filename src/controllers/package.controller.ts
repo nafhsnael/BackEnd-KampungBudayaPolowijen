@@ -37,6 +37,25 @@ function mapPackage(row: PackageRow) {
 }
 
 export class PackageController {
+  listPublic = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const [rows] = await pool.query<PackageRow[]>(
+        `SELECT id, name, description, duration, capacity, price, image_url, is_active
+         FROM packages
+         WHERE is_active = 1
+         ORDER BY created_at DESC`
+      );
+
+      ApiResponse.success({
+        res,
+        message: 'Daftar paket aktif berhasil diambil',
+        data: rows.map(mapPackage),
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
   list = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { search } = parseValidatedInput(PackageListQuerySchema, req.query);

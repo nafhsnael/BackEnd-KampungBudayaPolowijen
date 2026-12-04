@@ -5,6 +5,7 @@ import userRoutes from './user.routes';
 import umkmRoutes from './umkm.routes';
 import eventRoutes from './event.routes';
 import uploadRoutes from './upload.routes';
+import contentRoutes from './content.routes';
 
 const rootRouter = Router();
 
@@ -13,6 +14,7 @@ rootRouter.use('/admin', adminRoutes);
 rootRouter.use('/users', userRoutes);
 rootRouter.use('/umkm', umkmRoutes);
 rootRouter.use('/events', eventRoutes);
+rootRouter.use('/content', contentRoutes);
 rootRouter.use('/upload', uploadRoutes);
 
 export default rootRouter;

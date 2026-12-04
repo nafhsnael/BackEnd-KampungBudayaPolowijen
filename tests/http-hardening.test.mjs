@@ -27,6 +27,8 @@ const [
   umkmDtoModule,
   packageDtoModule,
   routineScheduleDtoModule,
+  databaseModule,
+  responseUtilModule,
   zodModule,
 ] = await Promise.all([
   import('../dist/app.js'),
@@ -38,6 +40,8 @@ const [
   import('../dist/dtos/umkm.dto.js'),
   import('../dist/dtos/package.dto.js'),
   import('../dist/dtos/routine-schedule.dto.js'),
+  import('../dist/config/database.js'),
+  import('../dist/utils/response.util.js'),
   import('zod'),
 ]);
 const app = appModule.default.default ?? appModule.default;
@@ -49,6 +53,8 @@ const { CreateEventSchema } = eventDtoModule;
 const { CreateUmkmSchema } = umkmDtoModule;
 const { CreatePackageSchema } = packageDtoModule;
 const { CreateRoutineScheduleSchema } = routineScheduleDtoModule;
+const { resolveSsl, secureConnectionString } = databaseModule;
+const { ApiResponse } = responseUtilModule;
 const { z } = zodModule;
 
 let server;
@@ -93,6 +99,51 @@ test('configured frontend origins may read the request ID header', async () => {
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('access-control-allow-origin'), 'http://localhost:3000');
   assert.match(response.headers.get('access-control-expose-headers'), /X-Request-ID/i);
+});
+
+test('Flutter Web localhost origins with dynamic ports are allowed by CORS', async () => {
+  const response = await fetch(`${baseUrl}/health`, {
+    headers: { Origin: 'http://localhost:60330' },
+  });
+
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('access-control-allow-origin'), 'http://localhost:60330');
+});
+
+test('Flutter Web API preflight allows auth headers and the requested method', async () => {
+  const response = await fetch(`${baseUrl}/api/events`, {
+    method: 'OPTIONS',
+    headers: {
+      Origin: 'http://localhost:60330',
+      'Access-Control-Request-Method': 'GET',
+      'Access-Control-Request-Headers': 'authorization,content-type',
+    },
+  });
+
+  assert.equal(response.status, 204);
+  assert.equal(response.headers.get('access-control-allow-origin'), 'http://localhost:60330');
+  assert.match(response.headers.get('access-control-allow-methods'), /GET/);
+  assert.match(response.headers.get('access-control-allow-headers'), /authorization/i);
+});
+
+test('remote database connections verify TLS certificates', () => {
+  assert.deepEqual(
+    resolveSsl('postgresql://db.example.test:5432/app?sslmode=require'),
+    { rejectUnauthorized: true },
+  );
+  assert.deepEqual(
+    resolveSsl('postgresql://db.example.test:5432/app?sslmode=disable'),
+    { rejectUnauthorized: true },
+  );
+  assert.equal(
+    resolveSsl('postgresql://localhost:5432/app?sslmode=disable'),
+    undefined,
+  );
+  assert.equal(
+    new URL(secureConnectionString('postgresql://db.example.test/app?sslmode=no-verify'))
+      .searchParams.get('sslmode'),
+    'verify-full',
+  );
 });
 
 test('untrusted request IDs are replaced and sensitive headers are not logged', async () => {
@@ -170,6 +221,46 @@ test('event and UMKM payloads are normalized and invalid values become validatio
     () => parseValidatedInput(CreateUmkmSchema, { name: 'Item', category: 'Seni', price: '-1' }),
     (error) => error.statusCode === 400 && error.errors.some((issue) => issue.field === 'price'),
   );
+});
+
+test('UMKM list pagination accepts bounded page parameters', () => {
+  const { UmkmListQuerySchema } = umkmDtoModule;
+  assert.deepEqual(
+    parseValidatedInput(UmkmListQuerySchema, {
+      page: '2',
+      per_page: '50',
+      category: 'Kuliner',
+    }),
+    { page: 2, per_page: 50, category: 'Kuliner' },
+  );
+  assert.throws(
+    () => parseValidatedInput(UmkmListQuerySchema, { page: '0', per_page: '500' }),
+    (error) => error.statusCode === 400,
+  );
+});
+
+test('success responses include pagination metadata only when provided', () => {
+  const response = {
+    statusCode: 0,
+    body: undefined,
+    status(statusCode) {
+      this.statusCode = statusCode;
+      return this;
+    },
+    json(body) {
+      this.body = body;
+      return this;
+    },
+  };
+
+  ApiResponse.success({
+    res: response,
+    message: 'Paginated data',
+    data: [],
+    meta: { page: 1, per_page: 50, total: 0 },
+  });
+
+  assert.deepEqual(response.body.meta, { page: 1, per_page: 50, total: 0 });
 });
 
 test('package payloads apply defaults and reject invalid prices', () => {

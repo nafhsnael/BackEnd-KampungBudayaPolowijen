@@ -5,6 +5,8 @@ const imageUrl = z.string().url().max(2048).nullable().optional();
 export const UmkmListQuerySchema = z.object({
   category: z.string().trim().max(100).optional(),
   search: z.string().trim().max(100).optional(),
+  page: z.coerce.number().int().min(1).optional(),
+  per_page: z.coerce.number().int().min(1).max(100).optional(),
 });
 
 export const CreateUmkmSchema = z.object({

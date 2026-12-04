@@ -19,6 +19,10 @@ interface UmkmRow extends RowDataPacket {
   updated_at: Date;
 }
 
+interface UmkmCountRow extends RowDataPacket {
+  total: number | string;
+}
+
 export class UmkmController {
   /**
    * List UMKM dengan filter opsional (category, search)
@@ -26,7 +30,10 @@ export class UmkmController {
    */
   list = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { category, search } = parseValidatedInput(UmkmListQuerySchema, req.query);
+      const { category, search, page, per_page } = parseValidatedInput(
+        UmkmListQuerySchema,
+        req.query
+      );
       const clauses: string[] = [];
       const values: any[] = [];
 
@@ -41,16 +48,38 @@ export class UmkmController {
       }
 
       const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
-      const [rows] = await pool.query<UmkmRow[]>(
+      const selectSql =
         `SELECT id, name, category, description, price, image_url AS "imageUrl", created_at, updated_at
-         FROM umkm ${whereSql} ORDER BY created_at DESC`,
-        values
-      );
+         FROM umkm ${whereSql} ORDER BY created_at DESC`;
+      let rows: UmkmRow[];
+      let meta: { page: number; per_page: number; total: number } | undefined;
+
+      if (page !== undefined || per_page !== undefined) {
+        const currentPage = page ?? 1;
+        const pageSize = per_page ?? 50;
+        const [countRows] = await pool.query<UmkmCountRow[]>(
+          `SELECT COUNT(*) AS total FROM umkm ${whereSql}`,
+          values
+        );
+        const [pageRows] = await pool.query<UmkmRow[]>(
+          `${selectSql} LIMIT ? OFFSET ?`,
+          [...values, pageSize, (currentPage - 1) * pageSize]
+        );
+        rows = pageRows;
+        meta = {
+          page: currentPage,
+          per_page: pageSize,
+          total: Number(countRows[0]?.total ?? 0),
+        };
+      } else {
+        [rows] = await pool.query<UmkmRow[]>(selectSql, values);
+      }
 
       ApiResponse.success({
         res,
         message: 'Daftar UMKM berhasil diambil',
         data: rows,
+        meta,
       });
     } catch (error) {
       next(error);

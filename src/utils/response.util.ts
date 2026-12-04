@@ -5,15 +5,23 @@ export interface ApiResponseOptions<T = any> {
   statusCode?: number;
   message: string;
   data?: T;
+  meta?: unknown;
   errors?: unknown;
 }
 
 export class ApiResponse {
-  static success<T>({ res, statusCode = 200, message, data }: ApiResponseOptions<T>): Response {
+  static success<T>({
+    res,
+    statusCode = 200,
+    message,
+    data,
+    meta,
+  }: ApiResponseOptions<T>): Response {
     return res.status(statusCode).json({
       success: true,
       message,
       data: data ?? null,
+      ...(meta !== undefined ? { meta } : {}),
     });
   }
 
