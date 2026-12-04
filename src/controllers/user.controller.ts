@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { RowDataPacket, ResultSetHeader } from 'mysql2/promise';
 import pool from '../config/database';
 import { storageService } from '../services/storage.service';
+import { cloudinaryStorageService } from '../services/cloudinary-storage.service';
 import { ApiResponse } from '../utils/response.util';
 import { BadRequestError, NotFoundError, UnauthorizedError } from '../errors/app.error';
 
@@ -14,6 +15,7 @@ interface UserRow extends RowDataPacket {
   role: string;
   status: string;
   avatar_url: string | null;
+  avatar_public_id?: string | null;
   created_at: Date;
   updated_at: Date;
 }
@@ -41,6 +43,104 @@ export class UserController {
         res,
         message: 'Profil user berhasil diambil',
         data: rows[0],
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  uploadMyAvatar = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const userId = req.auth?.userId;
+      if (!userId) throw new UnauthorizedError();
+      if (!req.file) {
+        throw new BadRequestError('File avatar wajib disertakan pada field "avatar".');
+      }
+
+      const [rows] = await pool.query<UserRow[]>(
+        'SELECT id, avatar_public_id FROM users WHERE id = ?',
+        [userId]
+      );
+      if (rows.length === 0) throw new NotFoundError('User tidak ditemukan.');
+
+      const uploadResult = await cloudinaryStorageService.uploadFile(req.file, {
+        folder: 'avatars',
+        filenamePrefix: `user-${userId}`,
+        transformation: {
+          width: 400,
+          height: 400,
+          crop: 'fill',
+          gravity: 'face',
+          quality: 'auto',
+          fetch_format: 'auto',
+        },
+      });
+      try {
+        await pool.query<ResultSetHeader>(
+          'UPDATE users SET avatar_url = ?, avatar_public_id = ? WHERE id = ?',
+          [uploadResult.url, uploadResult.publicId, userId]
+        );
+      } catch (error) {
+        await cloudinaryStorageService.deleteByPublicId(uploadResult.publicId);
+        throw error;
+      }
+
+      const oldPublicId = rows[0].avatar_public_id;
+      if (oldPublicId && oldPublicId !== uploadResult.publicId) {
+        await cloudinaryStorageService.deleteByPublicId(oldPublicId);
+      }
+
+      const [profileRows] = await pool.query<UserRow[]>(
+        `SELECT id, email, full_name AS "fullName", username, role_title AS "roleTitle",
+                role, status, avatar_url AS "avatarUrl", created_at AS "createdAt",
+                updated_at AS "updatedAt"
+         FROM users WHERE id = ?`,
+        [userId]
+      );
+      if (profileRows.length === 0) throw new NotFoundError('User tidak ditemukan.');
+
+      ApiResponse.success({
+        res,
+        message: 'Avatar berhasil diperbarui',
+        data: profileRows[0],
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  deleteMyAvatar = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const userId = req.auth?.userId;
+      if (!userId) throw new UnauthorizedError();
+
+      const [rows] = await pool.query<UserRow[]>(
+        'SELECT id, avatar_public_id FROM users WHERE id = ?',
+        [userId]
+      );
+      if (rows.length === 0) throw new NotFoundError('User tidak ditemukan.');
+
+      await pool.query<ResultSetHeader>(
+        'UPDATE users SET avatar_url = NULL, avatar_public_id = NULL WHERE id = ?',
+        [userId]
+      );
+      if (rows[0].avatar_public_id) {
+        await cloudinaryStorageService.deleteByPublicId(rows[0].avatar_public_id);
+      }
+
+      const [profileRows] = await pool.query<UserRow[]>(
+        `SELECT id, email, full_name AS "fullName", username, role_title AS "roleTitle",
+                role, status, avatar_url AS "avatarUrl", created_at AS "createdAt",
+                updated_at AS "updatedAt"
+         FROM users WHERE id = ?`,
+        [userId]
+      );
+      if (profileRows.length === 0) throw new NotFoundError('User tidak ditemukan.');
+
+      ApiResponse.success({
+        res,
+        message: 'Avatar berhasil dihapus',
+        data: profileRows[0],
       });
     } catch (error) {
       next(error);

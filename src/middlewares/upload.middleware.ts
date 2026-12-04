@@ -1,5 +1,5 @@
 import multer, { FileFilterCallback } from 'multer';
-import { Request } from 'express';
+import { NextFunction, Request, Response } from 'express';
 import { BadRequestError } from '../errors/app.error';
 
 /**
@@ -21,6 +21,8 @@ const ALLOWED_MIME_TYPES = [
   'image/gif',
   'image/svg+xml',
 ];
+const AVATAR_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const MAX_AVATAR_FILE_SIZE = 2 * 1024 * 1024;
 
 /**
  * Filter validasi tipe file
@@ -65,6 +67,27 @@ export const uploadMultiple = (fieldName: string = 'files', maxCount: number = 5
 
 // ── Preset Middlewares Sesuai Kebutuhan Modul ───────────────────
 export const uploadAvatar = uploadSingle('avatar');
+const avatarUpload = multer({
+  storage: memoryStorage,
+  limits: { fileSize: MAX_AVATAR_FILE_SIZE },
+  fileFilter: (_req: Request, file: Express.Multer.File, callback: FileFilterCallback) => {
+    if (AVATAR_MIME_TYPES.includes(file.mimetype)) {
+      callback(null, true);
+    } else {
+      callback(new BadRequestError('Avatar hanya boleh berformat JPEG, PNG, atau WEBP.'));
+    }
+  },
+}).single('avatar');
+
+export const uploadUserAvatar = (req: Request, res: Response, next: NextFunction): void => {
+  avatarUpload(req, res, (error) => {
+    if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
+      next(new BadRequestError('Ukuran avatar maksimal 2 MB.'));
+      return;
+    }
+    next(error);
+  });
+};
 export const uploadPoster = uploadSingle('poster');
 export const uploadImage  = uploadSingle('image');
 export const uploadFile   = uploadSingle('file');

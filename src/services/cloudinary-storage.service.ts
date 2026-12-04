@@ -8,6 +8,7 @@ import { AppError, BadRequestError } from '../errors/app.error';
 export interface CloudinaryUploadOptions {
   folder: string;
   filenamePrefix: string;
+  transformation?: Record<string, string | number>;
 }
 
 export interface CloudinaryUploadResult {
@@ -52,6 +53,7 @@ class CloudinaryStorageService {
           public_id: publicId,
           resource_type: 'image',
           overwrite: false,
+          ...(options.transformation ? { transformation: options.transformation } : {}),
         },
         (error, result) => {
           if (error || !result?.secure_url) {
@@ -101,6 +103,12 @@ class CloudinaryStorageService {
     const publicId = this.getPublicId(url);
     if (!publicId) return false;
 
+    return this.deleteByPublicId(publicId);
+  }
+
+  async deleteByPublicId(publicId?: string | null): Promise<boolean> {
+    if (!publicId) return false;
+
     try {
       this.configure();
       const result = await cloudinary.uploader.destroy(publicId, {
@@ -110,7 +118,7 @@ class CloudinaryStorageService {
       return result.result === 'ok';
     } catch (error) {
       console.warn(
-        'Gagal menghapus gambar lama dari Cloudinary:',
+        'Gagal menghapus gambar dari Cloudinary:',
         error instanceof Error ? error.message : 'Kesalahan tidak diketahui.'
       );
       return false;

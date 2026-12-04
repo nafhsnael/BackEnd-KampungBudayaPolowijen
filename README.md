@@ -141,6 +141,44 @@ database sedia ada sebelum menggunakan fungsi logout.
 `{ "ok": true }`; jika database tidak dapat diakses, respons HTTP 503 hanya
 menyertakan pesan aman dan rincian dicatat pada log server.
 
+### Profil avatar dan ulasan pengunjung
+
+Endpoint berikut memakai envelope respons API standar dan dipasang di bawah
+base path `/api`. Endpoint profil dan perubahan avatar memerlukan
+`Authorization: Bearer <accessToken>`.
+
+| Method | Endpoint | Kegunaan |
+|---|---|---|
+| `GET` | `/api/users/me` | Profil pengguna aktif, termasuk `avatarUrl` |
+| `POST` | `/api/users/me/avatar` | Unggah `multipart/form-data` dengan field `avatar` (JPEG, PNG, atau WEBP; maksimum 2 MB) |
+| `DELETE` | `/api/users/me/avatar` | Hapus avatar pengguna aktif |
+| `GET` | `/api/reviews/summary` | Rata-rata rating dan jumlah ulasan |
+| `GET` | `/api/reviews?page=1&per_page=10` | Daftar ulasan publik dengan metadata pagination |
+| `GET` | `/api/reviews/me` | Ulasan milik pengguna aktif, jika ada |
+| `POST` | `/api/reviews` | Buat ulasan `{ "rating": 1, "comment": "..." }` |
+| `PUT` | `/api/reviews/:id` | Perbarui ulasan milik pengguna aktif |
+| `DELETE` | `/api/reviews/:id` | Hapus ulasan milik pengguna aktif |
+
+Respons avatar mengembalikan objek profil di `data` dengan URL pada `avatarUrl`;
+`avatar_public_id` hanya disimpan server-side. Ulasan menerima rating 1–5 dan
+komentar 1–2000 karakter. Satu pengguna hanya dapat memiliki satu ulasan.
+Profil/avatar dan ulasan pengguna memerlukan login; ringkasan serta daftar
+ulasan dapat dibaca publik.
+
+Avatar menggunakan konfigurasi Cloudinary yang sudah dipakai backend:
+`CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, dan `CLOUDINARY_API_SECRET`.
+Unggahan disimpan ke folder `avatars` dan dipotong menjadi persegi 400×400.
+Tidak ada variabel Cloudinary baru.
+
+Sebelum mengaktifkan endpoint ini di production, tinjau lalu jalankan
+`database/migration_user_avatar.sql` dan `database/migration_reviews.sql`
+terhadap Supabase PostgreSQL yang dipakai backend. Migrasi tersebut ditulis
+untuk PostgreSQL, bukan MySQL. Pastikan tabel `users` dan kolom `id`,
+`full_name`, serta `avatar_url` cocok dengan skema production; migrasi ulasan
+menyimpan `user_id` sebagai teks agar kompatibel dengan ID user yang digunakan
+backend. Setelah migrasi, deploy ulang backend ke Vercel. Tanpa migrasi, route
+avatar/ulasan akan gagal saat query kolom atau tabel yang belum tersedia.
+
 ### Admin dashboard dan pengurusan pengguna
 
 Semua route `/api/admin/*` memerlukan token pengguna berperanan `admin`.
