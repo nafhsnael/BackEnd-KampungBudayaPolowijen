@@ -6,6 +6,20 @@ import { UnauthorizedError } from '../errors/app.error';
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
+  register = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const result = await this.authService.register(req.body);
+      ApiResponse.success({
+        res,
+        statusCode: 201,
+        message: 'Registration successful',
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
   /**
    * POST /api/auth/login
    */

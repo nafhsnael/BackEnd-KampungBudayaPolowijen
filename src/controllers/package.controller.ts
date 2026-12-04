@@ -42,7 +42,7 @@ export class PackageController {
       const [rows] = await pool.query<PackageRow[]>(
         `SELECT id, name, description, duration, capacity, price, image_url, is_active
          FROM packages
-         WHERE is_active = 1
+         WHERE is_active IS TRUE
          ORDER BY created_at DESC`
       );
 
@@ -52,6 +52,7 @@ export class PackageController {
         data: rows.map(mapPackage),
       });
     } catch (error) {
+      console.error('Failed to fetch public packages:', error);
       next(error);
     }
   };

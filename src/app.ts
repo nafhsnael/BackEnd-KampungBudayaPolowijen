@@ -10,6 +10,7 @@ import {
   requestContextMiddleware,
   requestLoggerMiddleware,
 } from './middlewares/request-context.middleware';
+import pool from './config/database';
 
 const app: Application = express();
 
@@ -49,6 +50,7 @@ app.use(cors({
   optionsSuccessStatus: 204,
 }));
 app.use('/api', apiRateLimiter);
+app.use('/api/auth/register', authRateLimiter);
 app.use('/api/auth/login', authRateLimiter);
 app.use('/api/auth/admin/login', authRateLimiter);
 app.use('/api/auth/google', authRateLimiter);
@@ -66,6 +68,19 @@ const healthCheck = (_req: Request, res: Response): void => {
 };
 
 app.get(['/', '/api', '/health'], healthCheck);
+
+app.get('/api/health', async (_req: Request, res: Response): Promise<void> => {
+  try {
+    await pool.query('SELECT 1');
+    res.status(200).json({ ok: true });
+  } catch (error) {
+    console.error('Database health check failed:', error);
+    res.status(503).json({
+      ok: false,
+      error: 'Database connection failed',
+    });
+  }
+});
 
 app.use('/api', rootRouter);
 

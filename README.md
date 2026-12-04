@@ -83,8 +83,8 @@ request, pembatasan laju API, route, 404, lalu error handler. Di `.env`:
 - `TRUST_PROXY_HOPS`: default `0`. Ubah hanya ke jumlah proxy tepercaya yang
   benar-benar berada di depan backend agar IP klien dan rate limit akurat.
 - `API_RATE_LIMIT_*`: default 100 request per 15 menit per IP.
-- `AUTH_RATE_LIMIT_*`: default 10 request per 15 menit per IP untuk login dan
-  autentikasi Google.
+- `AUTH_RATE_LIMIT_*`: default 10 request per 15 menit per IP untuk register,
+  login, dan autentikasi Google.
 
 Rate limiter memakai memory store bawaan, sehingga batasnya berlaku per proses.
 Jika backend dijalankan dalam beberapa instance, konfigurasikan store bersama
@@ -120,6 +120,7 @@ Header akses admin dan logout: `Authorization: Bearer <accessToken>`.
 
 | Method | Endpoint | Kegunaan |
 |---|---|---|
+| `POST` | `/api/auth/register` | Daftar pengguna dan langsung menerima sesi |
 | `POST` | `/api/auth/login` | Login pengguna |
 | `POST` | `/api/auth/admin/login` | Login khas admin; pengguna bukan admin ditolak |
 | `POST` | `/api/auth/logout` | Batalkan token semasa |
@@ -127,9 +128,18 @@ Header akses admin dan logout: `Authorization: Bearer <accessToken>`.
 
 Kedua-dua endpoint login menerima JSON `{ "email": "...", "password": "..." }`.
 Respons login mengandungi `data.user` (termasuk `role`) dan `data.accessToken`.
+Endpoint register menerima `{ "name": "...", "email": "...", "password": "..." }`
+dan mengembalikan bentuk `data` yang sama dengan login. Email yang sudah terdaftar
+menghasilkan HTTP 409.
 Logout memerlukan token akses dan token yang dibatalkan tidak boleh digunakan semula.
 Jadual `revoked_tokens` diwujudkan oleh `database/schema.sql`; jalankan skrip itu pada
 database sedia ada sebelum menggunakan fungsi logout.
+
+### Health check
+
+`GET /api/health` menjalankan `SELECT 1` pada database dan mengembalikan
+`{ "ok": true }`; jika database tidak dapat diakses, respons HTTP 503 hanya
+menyertakan pesan aman dan rincian dicatat pada log server.
 
 ### Admin dashboard dan pengurusan pengguna
 
@@ -167,12 +177,10 @@ environment shell. Perintah ini membuat akun baru dan tidak mengubah akun yang
 sudah ada. Jangan memasukkan kredensial admin ke file sumber atau `.env` yang
 dikomit.
 
-Jalankan `database/migration_admin_content.sql` sekali pada database sedia ada
-untuk menyediakan jadual UMKM, event, dan paket yang belum tersedia. Jalankan
-`database/migration_routine_schedules.sql` untuk menambahkan jadual rutin mingguan.
-Migrasi ini tidak memasukkan data seed. Jadual `packages` menyimpan nama, deskripsi,
-durasi, kapasitas, harga, URL gambar, dan status aktif; `routine_schedules` menyimpan
-nama kegiatan, hari, deskripsi, kapasitas, harga, dan URL gambar.
+File `database/migration_admin_content.sql`, `database/migration_routine_schedules.sql`,
+dan `database/schema.sql` menggunakan sintaks MySQL dan **tidak dapat dijalankan pada
+Supabase/PostgreSQL**. Verifikasi skema PostgreSQL yang sudah ada sebelum menyiapkan
+migrasi yang sesuai; jangan menyalin skema MySQL ini ke production.
 
 Google OAuth belum dikonfigurasi. Endpoint `/api/auth/google` menolak
 permintaan dengan HTTP 501 dan tidak membuat akun otomatis.

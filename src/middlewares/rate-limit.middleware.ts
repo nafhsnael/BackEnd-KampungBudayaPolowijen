@@ -4,6 +4,7 @@ import { envConfig } from '../config/env.config';
 import { ApiResponse } from '../utils/response.util';
 
 const AUTH_ENDPOINTS = new Set([
+  '/api/auth/register',
   '/api/auth/login',
   '/api/auth/admin/login',
   '/api/auth/google',

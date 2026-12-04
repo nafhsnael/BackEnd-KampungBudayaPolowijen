@@ -3,7 +3,7 @@ import { AuthController } from '../controllers/auth.controller';
 import { AuthService } from '../services/auth.service';
 import { UserRepository } from '../repositories/user.repository';
 import { validateBody } from '../middlewares/validate.middleware';
-import { LoginSchema, GoogleLoginSchema } from '../dtos/auth.dto';
+import { LoginSchema, RegisterSchema, GoogleLoginSchema } from '../dtos/auth.dto';
 import { authMiddleware } from '../middlewares/auth.middleware';
 
 const router = Router();
@@ -12,6 +12,13 @@ const router = Router();
 const userRepository = new UserRepository();
 const authService = new AuthService(userRepository);
 const authController = new AuthController(authService);
+
+/**
+ * @route   POST /api/auth/register
+ * @desc    Create a visitor account and return an authenticated session
+ * @access  Public
+ */
+router.post('/register', validateBody(RegisterSchema), authController.register);
 
 /**
  * @route   POST /api/auth/login

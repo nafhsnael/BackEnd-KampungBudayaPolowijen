@@ -30,6 +30,7 @@ const [
   databaseModule,
   responseUtilModule,
   zodModule,
+  packageControllerModule,
 ] = await Promise.all([
   import('../dist/app.js'),
   import('../dist/middlewares/role.middleware.js'),
@@ -43,6 +44,7 @@ const [
   import('../dist/config/database.js'),
   import('../dist/utils/response.util.js'),
   import('zod'),
+  import('../dist/controllers/package.controller.js'),
 ]);
 const app = appModule.default.default ?? appModule.default;
 const { requireAdmin } = roleModule;
@@ -55,7 +57,9 @@ const { CreatePackageSchema } = packageDtoModule;
 const { CreateRoutineScheduleSchema } = routineScheduleDtoModule;
 const { resolveSsl, secureConnectionString } = databaseModule;
 const { ApiResponse } = responseUtilModule;
+const { packageController } = packageControllerModule;
 const { z } = zodModule;
+const databasePool = databaseModule.default.default ?? databaseModule.default;
 
 let server;
 let baseUrl;
@@ -89,6 +93,69 @@ test('health response includes a validated request ID and security headers', asy
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('x-request-id'), 'smoke-test-123');
   assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+});
+
+test('database health endpoint runs SELECT 1 and returns a safe failure response', async () => {
+  const pool = databasePool;
+  const originalQuery = pool.query;
+  let capturedSql;
+  pool.query = async (sql) => {
+    capturedSql = sql;
+    return [[], []];
+  };
+
+  try {
+    const successResponse = await fetch(`${baseUrl}/api/health`);
+    assert.equal(successResponse.status, 200);
+    assert.deepEqual(await successResponse.json(), { ok: true });
+    assert.match(capturedSql, /SELECT 1/i);
+
+    pool.query = async () => {
+      throw new Error('postgres://private-user:private-password@private-host');
+    };
+    const failureResponse = await fetch(`${baseUrl}/api/health`);
+    const failureBody = await failureResponse.json();
+    assert.equal(failureResponse.status, 503);
+    assert.deepEqual(failureBody, {
+      ok: false,
+      error: 'Database connection failed',
+    });
+    assert.ok(!JSON.stringify(failureBody).includes('private-password'));
+  } finally {
+    pool.query = originalQuery;
+  }
+});
+
+test('public package query uses a PostgreSQL boolean predicate', async () => {
+  const pool = databasePool;
+  const originalQuery = pool.query;
+  let capturedSql;
+  pool.query = async (sql) => {
+    capturedSql = sql;
+    return [[], []];
+  };
+  const response = {
+    statusCode: 200,
+    body: undefined,
+    status(statusCode) {
+      this.statusCode = statusCode;
+      return this;
+    },
+    json(body) {
+      this.body = body;
+      return this;
+    },
+  };
+
+  try {
+    await packageController.listPublic({}, response, (error) => {
+      if (error) throw error;
+    });
+    assert.match(capturedSql, /WHERE is_active IS TRUE/i);
+    assert.deepEqual(response.body.data, []);
+  } finally {
+    pool.query = originalQuery;
+  }
 });
 
 test('configured frontend origins may read the request ID header', async () => {

@@ -1,6 +1,6 @@
-import { LoginDTO, GoogleLoginDTO } from '../dtos/auth.dto';
+import { LoginDTO, GoogleLoginDTO, RegisterDTO } from '../dtos/auth.dto';
 import { IUserRepository } from '../repositories/user.repository.interface';
-import { AppError, UnauthorizedError } from '../errors/app.error';
+import { AppError, ConflictError, UnauthorizedError } from '../errors/app.error';
 import { PasswordUtil } from '../utils/password.util';
 import { JwtUtil } from '../utils/jwt.util';
 import { TokenRepository } from '../repositories/token.repository';
@@ -84,6 +84,37 @@ export class AuthService {
     };
   }
 
+  async register(dto: RegisterDTO): Promise<AuthResponseData> {
+    const email = dto.email.trim().toLowerCase();
+    const existingUser = await this.userRepository.findByEmail(email);
+    if (existingUser) {
+      throw new ConflictError('Email sudah terdaftar');
+    }
+
+    const password = await PasswordUtil.hash(dto.password);
+    try {
+      await this.userRepository.create({
+        email,
+        fullName: dto.name,
+        password,
+        role: 'user',
+        access: 'user',
+        roleTitle: 'User',
+        status: 'Aktif',
+      });
+    } catch (error) {
+      if (isUniqueConstraintViolation(error)) {
+        const duplicateEmail = await this.userRepository.findByEmail(email);
+        if (duplicateEmail) {
+          throw new ConflictError('Email sudah terdaftar');
+        }
+      }
+      throw error;
+    }
+
+    return this.login({ email, password: dto.password });
+  }
+
   /**
    * OAuth Login using Google ID Token
    */
@@ -94,4 +125,13 @@ export class AuthService {
   async logout(token: { jti: string; exp: number }): Promise<void> {
     await this.tokenRepository.revoke(token.jti, new Date(token.exp * 1000));
   }
+}
+
+function isUniqueConstraintViolation(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    error.code === '23505'
+  );
 }

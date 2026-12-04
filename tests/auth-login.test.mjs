@@ -12,6 +12,7 @@ const pool = require('../dist/config/database.js').default;
 const { UserRepository } = require('../dist/repositories/user.repository.js');
 const { AuthService } = require('../dist/services/auth.service.js');
 const { PasswordUtil } = require('../dist/utils/password.util.js');
+const { RegisterSchema } = require('../dist/dtos/auth.dto.js');
 
 function validBcryptHash(password) {
   return bcrypt.hashSync(password, 10).replace(/^\$2[aby]\$/, '$2b$');
@@ -121,4 +122,117 @@ test('PasswordUtil compares $2b$ hashes and tolerates surrounding whitespace', a
   assert.equal(PasswordUtil.isBcryptHash(hash), true);
   assert.equal(await PasswordUtil.compare('admin1234', `  ${hash}\n`), true);
   assert.equal(await PasswordUtil.compare('wrong-password', hash), false);
+});
+
+test('register hashes the password and returns a login-compatible session', async () => {
+  const users = new Map();
+  let insertedUser;
+  const userRepository = {
+    findByEmail: async (email) => users.get(email.toLowerCase()) ?? null,
+    findByUsername: async () => null,
+    findById: async () => null,
+    findByGoogleId: async () => null,
+    create: async (userData) => {
+      insertedUser = userData;
+      const user = {
+        id: '22222222-2222-4222-8222-222222222222',
+        ...userData,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+      users.set(user.email, user);
+      return user;
+    },
+  };
+  const authService = new AuthService(userRepository);
+
+  const result = await authService.register({
+    name: 'New Visitor',
+    email: 'visitor@example.test',
+    password: 'secret123',
+  });
+
+  assert.equal(insertedUser.fullName, 'New Visitor');
+  assert.notEqual(insertedUser.password, 'secret123');
+  assert.equal(await PasswordUtil.compare('secret123', insertedUser.password), true);
+  assert.equal(result.user.email, 'visitor@example.test');
+  assert.equal(result.user.fullName, 'New Visitor');
+  assert.equal(result.user.role, 'user');
+  assert.equal(typeof result.accessToken, 'string');
+});
+
+test('register input validation normalizes email and rejects malformed fields', () => {
+  assert.deepEqual(
+    RegisterSchema.parse({
+      name: '  Visitor  ',
+      email: ' VISITOR@example.test ',
+      password: 'secret123',
+    }),
+    {
+      name: 'Visitor',
+      email: 'visitor@example.test',
+      password: 'secret123',
+    },
+  );
+  assert.equal(
+    RegisterSchema.safeParse({
+      name: '',
+      email: 'invalid',
+      password: '123',
+    }).success,
+    false,
+  );
+});
+
+test('register rejects an email that already exists with HTTP 409', async () => {
+  let createCalled = false;
+  const userRepository = {
+    findByEmail: async () => pgUserRow(),
+    findByUsername: async () => null,
+    findById: async () => null,
+    findByGoogleId: async () => null,
+    create: async () => {
+      createCalled = true;
+      throw new Error('A duplicate account should not be inserted');
+    },
+  };
+  const authService = new AuthService(userRepository);
+
+  await assert.rejects(
+    authService.register({
+      name: 'Duplicate',
+      email: 'admin@demo.com',
+      password: 'secret123',
+    }),
+    (error) => error.statusCode === 409 && error.message === 'Email sudah terdaftar',
+  );
+  assert.equal(createCalled, false);
+});
+
+test('register maps a concurrent duplicate-email insert to HTTP 409', async () => {
+  let lookupCount = 0;
+  const userRepository = {
+    findByEmail: async () => {
+      lookupCount += 1;
+      return lookupCount === 1 ? null : pgUserRow({ email: 'visitor@example.test' });
+    },
+    findByUsername: async () => null,
+    findById: async () => null,
+    findByGoogleId: async () => null,
+    create: async () => {
+      const error = new Error('duplicate key value violates unique constraint');
+      error.code = '23505';
+      throw error;
+    },
+  };
+  const authService = new AuthService(userRepository);
+
+  await assert.rejects(
+    authService.register({
+      name: 'Visitor',
+      email: 'visitor@example.test',
+      password: 'secret123',
+    }),
+    (error) => error.statusCode === 409 && error.message === 'Email sudah terdaftar',
+  );
 });
