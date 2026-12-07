@@ -21,9 +21,10 @@ interface ReviewRow extends RowDataPacket {
 const REVIEW_SELECT = `
   SELECT r.id, r.user_id AS "userId", r.rating, r.comment,
          r.created_at AS "createdAt", r.updated_at AS "updatedAt",
-         u.full_name AS name, u.avatar_url AS "avatarUrl"
+         COALESCE(NULLIF(u.full_name, ''), 'Pengunjung') AS name,
+         u.avatar_url AS "avatarUrl"
   FROM reviews r
-  JOIN users u ON u.id::text = r.user_id
+  LEFT JOIN users u ON u.id::text = r.user_id
 `;
 
 function publicReview(row: ReviewRow) {
@@ -59,20 +60,45 @@ function requireReviewId(id: string): void {
 }
 
 export class ReviewController {
+  constructor(private readonly database: typeof pool = pool) {}
+
   summary = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const [rows] = await pool.query<RowDataPacket[]>(
-        `SELECT COALESCE(AVG(rating), 0)::float AS "averageRating",
+      const [[summaryRows], [dailyCounts]] = await Promise.all([
+        this.database.query<RowDataPacket[]>(
+          `SELECT COALESCE(AVG(rating), 0)::double precision AS "averageRating",
                 COUNT(*)::int AS "reviewCount"
          FROM reviews`
-      );
-      const summary = rows[0] ?? { averageRating: 0, reviewCount: 0 };
+        ),
+        this.database.query<RowDataPacket[]>(
+          `WITH days AS (
+             SELECT generate_series(
+               date_trunc('day', NOW()) - INTERVAL '6 days',
+               date_trunc('day', NOW()),
+               INTERVAL '1 day'
+             ) AS day_start
+           )
+           SELECT to_char(days.day_start, 'YYYY-MM-DD') AS date,
+                  COUNT(r.id)::int AS count
+           FROM days
+           LEFT JOIN reviews r
+             ON r.created_at >= days.day_start
+            AND r.created_at < days.day_start + INTERVAL '1 day'
+           GROUP BY days.day_start
+           ORDER BY days.day_start`
+        ),
+      ]);
+      const summary = summaryRows[0] ?? { averageRating: 0, reviewCount: 0 };
       ApiResponse.success({
         res,
         message: 'Ringkasan ulasan berhasil diambil',
         data: {
           averageRating: Number(summary.averageRating),
           reviewCount: Number(summary.reviewCount),
+          dailyCounts: dailyCounts.map((row) => ({
+            date: row.date,
+            count: Number(row.count),
+          })),
         },
       });
     } catch (error) {
@@ -88,8 +114,8 @@ export class ReviewController {
       );
       const offset = (page - 1) * perPage;
       const [[countRows], [rows]] = await Promise.all([
-        pool.query<RowDataPacket[]>('SELECT COUNT(*)::int AS total FROM reviews'),
-        pool.query<ReviewRow[]>(
+        this.database.query<RowDataPacket[]>('SELECT COUNT(*)::int AS total FROM reviews'),
+        this.database.query<ReviewRow[]>(
           `${REVIEW_SELECT}
            ORDER BY r.created_at DESC, r.id DESC
            LIMIT ? OFFSET ?`,
@@ -119,7 +145,7 @@ export class ReviewController {
   getMine = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const userId = requireUserId(req);
-      const [rows] = await pool.query<ReviewRow[]>(
+      const [rows] = await this.database.query<ReviewRow[]>(
         `${REVIEW_SELECT}
          WHERE r.user_id = ?
          LIMIT 1`,
@@ -141,7 +167,7 @@ export class ReviewController {
       const data = parseValidatedInput(ReviewSchema, req.body);
       const id = randomUUID();
       try {
-        await pool.query<ResultSetHeader>(
+        await this.database.query<ResultSetHeader>(
           `INSERT INTO reviews (id, user_id, rating, comment)
            VALUES (?, ?, ?, ?)`,
           [id, userId, data.rating, data.comment]
@@ -177,7 +203,7 @@ export class ReviewController {
         throw new ForbiddenError('Anda hanya dapat mengubah ulasan milik sendiri.');
       }
 
-      await pool.query<ResultSetHeader>(
+      await this.database.query<ResultSetHeader>(
         `UPDATE reviews
          SET rating = ?, comment = ?, updated_at = NOW()
          WHERE id = ? AND user_id = ?`,
@@ -205,7 +231,7 @@ export class ReviewController {
         throw new ForbiddenError('Anda hanya dapat menghapus ulasan milik sendiri.');
       }
 
-      await pool.query<ResultSetHeader>(
+      await this.database.query<ResultSetHeader>(
         'DELETE FROM reviews WHERE id = ? AND user_id = ?',
         [req.params.id, userId]
       );
@@ -219,8 +245,28 @@ export class ReviewController {
     }
   };
 
+  moderateDelete = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      requireReviewId(req.params.id);
+      const [result] = await this.database.query<ResultSetHeader>(
+        'DELETE FROM reviews WHERE id = ?',
+        [req.params.id]
+      );
+      if (result.affectedRows === 0) {
+        throw new NotFoundError('Ulasan tidak ditemukan.');
+      }
+      ApiResponse.success({
+        res,
+        message: 'Ulasan berhasil dihapus oleh admin',
+        data: null,
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
   private async findById(id: string): Promise<ReviewRow | null> {
-    const [rows] = await pool.query<ReviewRow[]>(
+    const [rows] = await this.database.query<ReviewRow[]>(
       `${REVIEW_SELECT}
        WHERE r.id = ?
        LIMIT 1`,

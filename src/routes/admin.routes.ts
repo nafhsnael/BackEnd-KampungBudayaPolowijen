@@ -5,6 +5,7 @@ import { requireAdmin } from '../middlewares/role.middleware';
 import { uploadAvatar, uploadImage } from '../middlewares/upload.middleware';
 import { packageController } from '../controllers/package.controller';
 import { routineScheduleController } from '../controllers/routine-schedule.controller';
+import { reviewController } from '../controllers/review.controller';
 
 const router = Router();
 const controller = new AdminController();
@@ -13,6 +14,7 @@ const controller = new AdminController();
 router.use(authMiddleware, requireAdmin);
 
 router.get('/dashboard/stats', controller.dashboardStats);
+router.delete('/reviews/:id', reviewController.moderateDelete);
 router.get('/packages', packageController.list);
 router.post('/packages', uploadImage, packageController.create);
 router.put('/packages/:id', uploadImage, packageController.update);

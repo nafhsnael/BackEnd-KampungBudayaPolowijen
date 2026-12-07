@@ -15,6 +15,8 @@ interface UmkmRow extends RowDataPacket {
   description: string;
   price: number;
   image_url: string | null;
+  whatsapp_number?: string | null;
+  whatsappNumber?: string | null;
   created_at: Date;
   updated_at: Date;
 }
@@ -49,7 +51,8 @@ export class UmkmController {
 
       const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
       const selectSql =
-        `SELECT id, name, category, description, price, image_url AS "imageUrl", created_at, updated_at
+        `SELECT id, name, category, description, price, image_url AS "imageUrl",
+                whatsapp_number AS "whatsappNumber", created_at, updated_at
          FROM umkm ${whereSql} ORDER BY created_at DESC`;
       let rows: UmkmRow[];
       let meta: { page: number; per_page: number; total: number } | undefined;
@@ -93,7 +96,8 @@ export class UmkmController {
   getById = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const [rows] = await pool.query<UmkmRow[]>(
-        `SELECT id, name, category, description, price, image_url AS "imageUrl", created_at, updated_at
+        `SELECT id, name, category, description, price, image_url AS "imageUrl",
+                whatsapp_number AS "whatsappNumber", created_at, updated_at
          FROM umkm WHERE id = ?`,
         [req.params.id]
       );
@@ -115,11 +119,14 @@ export class UmkmController {
   /**
    * Tambah UMKM baru + Upload Gambar ke Cloudinary
    * POST /api/umkm
-   * Form-Data: name, category, description, price, image=<binary>
+   * Form-Data: name, category, description, price, whatsappNumber, image=<binary>
    */
   create = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { name, category, description, price } = parseValidatedInput(CreateUmkmSchema, req.body);
+      const { name, category, description, price, whatsappNumber } = parseValidatedInput(
+        CreateUmkmSchema,
+        req.body
+      );
 
       let imageUrl: string | null = null;
 
@@ -139,9 +146,9 @@ export class UmkmController {
 
       // Simpan URL Cloudinary langsung ke kolom image_url tabel MySQL
       await pool.query<ResultSetHeader>(
-        `INSERT INTO umkm (id, name, category, description, price, image_url)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [id, name, category, description || null, parsedPrice, imageUrl]
+        `INSERT INTO umkm (id, name, category, description, price, image_url, whatsapp_number)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [id, name, category, description || null, parsedPrice, imageUrl, whatsappNumber ?? null]
       );
 
       ApiResponse.success({
@@ -155,6 +162,7 @@ export class UmkmController {
           description,
           price: parsedPrice,
           imageUrl,
+          whatsappNumber: whatsappNumber ?? null,
         },
       });
     } catch (error) {
@@ -165,7 +173,7 @@ export class UmkmController {
   /**
    * Update UMKM + Ganti Gambar di Cloudinary
    * PUT /api/umkm/:id
-   * Form-Data: name, category, description, price, image=<binary>
+   * Form-Data: name, category, description, price, whatsappNumber, image=<binary>
    */
   update = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
@@ -175,7 +183,8 @@ export class UmkmController {
       }
 
       const [existingRows] = await pool.query<UmkmRow[]>(
-        `SELECT id, name, category, description, price, image_url FROM umkm WHERE id = ?`,
+        `SELECT id, name, category, description, price, image_url, whatsapp_number
+         FROM umkm WHERE id = ?`,
         [req.params.id]
       );
 
@@ -201,12 +210,17 @@ export class UmkmController {
       const category = parsed.category ?? existing.category;
       const description = parsed.description ?? existing.description;
       const price = parsed.price ?? existing.price;
+      const whatsappNumber =
+        parsed.whatsappNumber !== undefined
+          ? parsed.whatsappNumber
+          : existing.whatsapp_number;
 
       // 2. Update database
       await pool.query<ResultSetHeader>(
-        `UPDATE umkm SET name = ?, category = ?, description = ?, price = ?, image_url = ?
+        `UPDATE umkm SET name = ?, category = ?, description = ?, price = ?,
+                         image_url = ?, whatsapp_number = ?
          WHERE id = ?`,
-        [name, category, description, price, imageUrl, req.params.id]
+        [name, category, description, price, imageUrl, whatsappNumber, req.params.id]
       );
 
       if (imageUrl !== existing.image_url) {
@@ -223,6 +237,7 @@ export class UmkmController {
           description,
           price,
           imageUrl,
+          whatsappNumber,
         },
       });
     } catch (error) {

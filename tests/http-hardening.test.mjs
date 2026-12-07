@@ -52,7 +52,7 @@ const { globalErrorHandler } = errorModule;
 const { validateBody } = validationModule;
 const { parseValidatedInput } = validationUtilModule;
 const { CreateEventSchema } = eventDtoModule;
-const { CreateUmkmSchema } = umkmDtoModule;
+const { CreateUmkmSchema, UpdateUmkmSchema } = umkmDtoModule;
 const { CreatePackageSchema } = packageDtoModule;
 const { CreateRoutineScheduleSchema } = routineScheduleDtoModule;
 const { resolveSsl, secureConnectionString } = databaseModule;
@@ -282,10 +282,24 @@ test('event and UMKM payloads are normalized and invalid values become validatio
     name: '  Kerajinan  ',
     category: '  Seni  ',
     price: '12500',
+    whatsappNumber: '  +62 812-3456-7890  ',
   });
   assert.equal(umkm.name, 'Kerajinan');
   assert.equal(umkm.category, 'Seni');
   assert.equal(umkm.price, 12500);
+  assert.equal(umkm.whatsappNumber, '+62 812-3456-7890');
+  assert.equal(
+    parseValidatedInput(CreateUmkmSchema, {
+      name: 'Item',
+      category: 'Seni',
+      whatsappNumber: '',
+    }).whatsappNumber,
+    null,
+  );
+  assert.equal(
+    parseValidatedInput(UpdateUmkmSchema, { whatsappNumber: '' }).whatsappNumber,
+    null,
+  );
 
   assert.throws(
     () => parseValidatedInput(CreateEventSchema, { name: ' ', eventDate: '2026-04-04' }),
@@ -294,6 +308,14 @@ test('event and UMKM payloads are normalized and invalid values become validatio
   assert.throws(
     () => parseValidatedInput(CreateUmkmSchema, { name: 'Item', category: 'Seni', price: '-1' }),
     (error) => error.statusCode === 400 && error.errors.some((issue) => issue.field === 'price'),
+  );
+  assert.throws(
+    () => parseValidatedInput(CreateUmkmSchema, {
+      name: 'Item',
+      category: 'Seni',
+      whatsappNumber: 'wa.me/628123',
+    }),
+    (error) => error.statusCode === 400 && error.errors.some((issue) => issue.field === 'whatsappNumber'),
   );
 });
 

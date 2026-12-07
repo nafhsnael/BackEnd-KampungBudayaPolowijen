@@ -220,6 +220,10 @@ dan `database/schema.sql` menggunakan sintaks MySQL dan **tidak dapat dijalankan
 Supabase/PostgreSQL**. Verifikasi skema PostgreSQL yang sudah ada sebelum menyiapkan
 migrasi yang sesuai; jangan menyalin skema MySQL ini ke production.
 
+Untuk menyimpan nomor WhatsApp UMKM di Supabase/PostgreSQL, jalankan
+`database/migration_umkm_whatsapp_number.sql` sebelum deploy backend yang membaca
+kolom `whatsapp_number`.
+
 Google OAuth belum dikonfigurasi. Endpoint `/api/auth/google` menolak
 permintaan dengan HTTP 501 dan tidak membuat akun otomatis.
 

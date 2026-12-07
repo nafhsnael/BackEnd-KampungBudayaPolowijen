@@ -73,6 +73,7 @@ CREATE TABLE IF NOT EXISTS events (
   price       VARCHAR(100)   NULL DEFAULT 'Gratis',
   poster_url  VARCHAR(500)   NULL     COMMENT 'URL publik poster',
   status      ENUM('Upcoming', 'Ongoing', 'Completed') NOT NULL DEFAULT 'Upcoming',
+  icon_key    VARCHAR(32)    NOT NULL DEFAULT 'event',
   created_at  DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at  DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id)

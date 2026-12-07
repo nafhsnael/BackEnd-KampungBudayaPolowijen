@@ -18,6 +18,7 @@ interface EventRow extends RowDataPacket {
   price: string;
   poster_url: string | null;
   status: string;
+  iconKey: string;
   created_at: Date;
   updated_at: Date;
 }
@@ -70,7 +71,7 @@ export class EventController {
       const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
       const [rows] = await pool.query<EventRow[]>(
         `SELECT id, name, description, TO_CHAR(event_date, 'YYYY-MM-DD') AS "eventDate", capacity, price, 
-                poster_url AS "posterUrl", status, created_at, updated_at
+                poster_url AS "posterUrl", status, icon_key AS "iconKey", created_at, updated_at
          FROM events ${whereSql} ORDER BY event_date ASC`,
         values
       );
@@ -93,7 +94,7 @@ export class EventController {
     try {
       const [rows] = await pool.query<EventRow[]>(
         `SELECT id, name, description, TO_CHAR(event_date, 'YYYY-MM-DD') AS "eventDate", capacity, price, 
-                poster_url AS "posterUrl", status, created_at, updated_at
+                poster_url AS "posterUrl", status, icon_key AS "iconKey", created_at, updated_at
          FROM events WHERE id = ?`,
         [req.params.id]
       );
@@ -119,7 +120,7 @@ export class EventController {
    */
   create = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { name, description, eventDate, capacity, price, status } = parseValidatedInput(CreateEventSchema, req.body);
+      const { name, description, eventDate, capacity, price, status, iconKey } = parseValidatedInput(CreateEventSchema, req.body);
 
       let posterUrl: string | null = null;
 
@@ -135,9 +136,9 @@ export class EventController {
 
       // Simpan URL Cloudinary langsung ke database MySQL
       await pool.query<ResultSetHeader>(
-        `INSERT INTO events (id, name, description, event_date, capacity, price, poster_url, status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        [id, name, description || null, eventDate, capacity || '50 Orang', price || 'Gratis', posterUrl, eventStatus]
+        `INSERT INTO events (id, name, description, event_date, capacity, price, poster_url, status, icon_key)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [id, name, description || null, eventDate, capacity || '50 Orang', price || 'Gratis', posterUrl, eventStatus, iconKey ?? 'event']
       );
 
       ApiResponse.success({
@@ -153,6 +154,7 @@ export class EventController {
           price,
           posterUrl,
           status: eventStatus,
+          iconKey: iconKey ?? 'event',
         },
       });
     } catch (error) {
@@ -174,7 +176,7 @@ export class EventController {
 
       const [existingRows] = await pool.query<EventRow[]>(
         `SELECT id, name, description, TO_CHAR(event_date, 'YYYY-MM-DD') AS event_date,
-                capacity, price, poster_url, status
+                capacity, price, poster_url, status, icon_key AS "iconKey"
          FROM events WHERE id = ?`,
         [req.params.id]
       );
@@ -199,13 +201,14 @@ export class EventController {
       const capacity = parsed.capacity ?? existing.capacity;
       const price = parsed.price ?? existing.price;
       const status = parsed.status ?? existing.status;
+      const iconKey = parsed.iconKey ?? existing.iconKey;
 
       // 2. Update record di database
       await pool.query<ResultSetHeader>(
         `UPDATE events SET name = ?, description = ?, event_date = ?, capacity = ?, 
-                           price = ?, poster_url = ?, status = ?
+                           price = ?, poster_url = ?, status = ?, icon_key = ?
          WHERE id = ?`,
-        [name, description, eventDate, capacity, price, posterUrl, status, req.params.id]
+        [name, description, eventDate, capacity, price, posterUrl, status, iconKey, req.params.id]
       );
 
       if (posterUrl !== existing.poster_url) {
@@ -224,6 +227,7 @@ export class EventController {
           price,
           posterUrl,
           status,
+          iconKey,
         },
       });
     } catch (error) {
