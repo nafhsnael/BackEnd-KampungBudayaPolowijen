@@ -10,6 +10,7 @@ interface EventRow extends QueryResultRow {
   capacity: string | null;
   price: string | null;
   posterUrl: string | null;
+  iconKey: string;
   status: string;
 }
 
@@ -43,7 +44,8 @@ router.get('/events', async (_req, res, next) => {
     const { rows } = await pool.query<EventRow>(
       `SELECT id, name, description,
               event_date::text AS "eventDate",
-              capacity, price, poster_url AS "posterUrl", status
+              capacity, price, poster_url AS "posterUrl",
+              icon_key AS "iconKey", status
        FROM events
        ORDER BY event_date ASC, created_at DESC`,
     );
@@ -53,6 +55,7 @@ router.get('/events', async (_req, res, next) => {
         description: row.description ?? '',
         capacity: row.capacity ?? '',
         price: row.price ?? '',
+        iconKey: row.iconKey ?? 'event',
       })),
     });
   } catch (error) {

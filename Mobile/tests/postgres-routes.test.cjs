@@ -79,6 +79,7 @@ test('content endpoints retain response fields and convert PostgreSQL numeric va
   const baseUrl = await withServer(t, async (sql) => {
     if (sql.includes('FROM events')) {
       assert.match(sql, /event_date::text AS "eventDate"/);
+      assert.match(sql, /icon_key AS "iconKey"/);
       return {
         rows: [{
           id: 'event-1',
@@ -88,6 +89,7 @@ test('content endpoints retain response fields and convert PostgreSQL numeric va
           capacity: null,
           price: null,
           posterUrl: null,
+          iconKey: 'dance',
           status: 'Upcoming',
         }],
         rowCount: 1,
@@ -139,6 +141,7 @@ test('content endpoints retain response fields and convert PostgreSQL numeric va
       capacity: '',
       price: '',
       posterUrl: null,
+      iconKey: 'dance',
       status: 'Upcoming',
     }],
   });
