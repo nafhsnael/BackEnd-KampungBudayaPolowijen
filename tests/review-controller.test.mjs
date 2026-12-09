@@ -55,6 +55,52 @@ test('review list returns a successful empty page when there are no reviews', as
   assert.match(queries[1], /LEFT JOIN users/);
 });
 
+test('review creation stores and returns the selected category', async () => {
+  const insertedValues = [];
+  const database = {
+    async query(sql, values) {
+      if (sql.includes('INSERT INTO reviews')) {
+        insertedValues.push(...values);
+        return [{ affectedRows: 1 }, []];
+      }
+      return [[{
+        id: values[0],
+        userId: 'visitor-1',
+        category: 'event',
+        rating: 5,
+        comment: 'Acara yang menyenangkan.',
+        createdAt: '2026-12-09T10:00:00Z',
+        updatedAt: '2026-12-09T10:00:00Z',
+        name: 'Pengunjung',
+        avatarUrl: null,
+      }], []];
+    },
+  };
+  const controller = new ReviewController(database);
+  const response = createResponse();
+  let nextError;
+
+  await controller.create(
+    {
+      auth: { userId: 'visitor-1' },
+      body: {
+        category: 'event',
+        rating: 5,
+        comment: 'Acara yang menyenangkan.',
+      },
+    },
+    response,
+    (error) => {
+      nextError = error;
+    },
+  );
+
+  assert.equal(nextError, undefined);
+  assert.equal(response.statusCode, 201);
+  assert.equal(insertedValues[2], 'event');
+  assert.equal(response.body.data.category, 'event');
+});
+
 test('review summary returns zero rating and seven zero-count days when empty', async () => {
   const database = {
     async query(sql) {

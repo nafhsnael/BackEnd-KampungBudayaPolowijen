@@ -171,7 +171,8 @@ Unggahan disimpan ke folder `avatars` dan dipotong menjadi persegi 400×400.
 Tidak ada variabel Cloudinary baru.
 
 Sebelum mengaktifkan endpoint ini di production, tinjau lalu jalankan
-`database/migration_user_avatar.sql` dan `database/migration_reviews.sql`
+`database/migration_user_avatar.sql`, `database/migration_reviews.sql`, dan
+`database/migration_review_category.sql`
 terhadap Supabase PostgreSQL yang dipakai backend. Migrasi tersebut ditulis
 untuk PostgreSQL, bukan MySQL. Pastikan tabel `users` dan kolom `id`,
 `full_name`, serta `avatar_url` cocok dengan skema production; migrasi ulasan

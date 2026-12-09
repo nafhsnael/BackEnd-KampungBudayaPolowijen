@@ -11,6 +11,7 @@ interface ReviewRow extends RowDataPacket {
   id: string;
   userId: string;
   rating: number | string;
+  category: 'umkm' | 'event' | 'paket_kunjungan' | null;
   comment: string;
   createdAt: Date | string;
   updatedAt: Date | string;
@@ -19,7 +20,7 @@ interface ReviewRow extends RowDataPacket {
 }
 
 const REVIEW_SELECT = `
-  SELECT r.id, r.user_id AS "userId", r.rating, r.comment,
+  SELECT r.id, r.user_id AS "userId", r.rating, r.category, r.comment,
          r.created_at AS "createdAt", r.updated_at AS "updatedAt",
          COALESCE(NULLIF(u.full_name, ''), 'Pengunjung') AS name,
          u.avatar_url AS "avatarUrl"
@@ -32,6 +33,7 @@ function publicReview(row: ReviewRow) {
     id: row.id,
     name: row.name,
     avatarUrl: row.avatarUrl,
+    category: row.category,
     rating: Number(row.rating),
     comment: row.comment,
     createdAt: row.createdAt,
@@ -168,9 +170,9 @@ export class ReviewController {
       const id = randomUUID();
       try {
         await this.database.query<ResultSetHeader>(
-          `INSERT INTO reviews (id, user_id, rating, comment)
-           VALUES (?, ?, ?, ?)`,
-          [id, userId, data.rating, data.comment]
+          `INSERT INTO reviews (id, user_id, category, rating, comment)
+           VALUES (?, ?, ?, ?, ?)`,
+          [id, userId, data.category, data.rating, data.comment]
         );
       } catch (error) {
         if (hasUniqueViolation(error)) {
@@ -205,9 +207,9 @@ export class ReviewController {
 
       await this.database.query<ResultSetHeader>(
         `UPDATE reviews
-         SET rating = ?, comment = ?, updated_at = NOW()
+         SET category = ?, rating = ?, comment = ?, updated_at = NOW()
          WHERE id = ? AND user_id = ?`,
-        [data.rating, data.comment, req.params.id, userId]
+        [data.category, data.rating, data.comment, req.params.id, userId]
       );
       const updated = await this.findById(req.params.id);
       if (!updated) throw new NotFoundError('Ulasan tidak ditemukan.');

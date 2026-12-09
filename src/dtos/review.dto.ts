@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 export const ReviewSchema = z.object({
+  category: z.enum(['umkm', 'event', 'paket_kunjungan']),
   rating: z.number().int().min(1).max(5),
   comment: z.string().trim().min(1).max(2000),
 });
