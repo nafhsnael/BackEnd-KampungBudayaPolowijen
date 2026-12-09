@@ -29,6 +29,7 @@ const [
   routineScheduleDtoModule,
   databaseModule,
   responseUtilModule,
+  appErrorModule,
   zodModule,
   packageControllerModule,
 ] = await Promise.all([
@@ -43,6 +44,7 @@ const [
   import('../dist/dtos/routine-schedule.dto.js'),
   import('../dist/config/database.js'),
   import('../dist/utils/response.util.js'),
+  import('../dist/errors/app.error.js'),
   import('zod'),
   import('../dist/controllers/package.controller.js'),
 ]);
@@ -57,6 +59,7 @@ const { CreatePackageSchema } = packageDtoModule;
 const { CreateRoutineScheduleSchema } = routineScheduleDtoModule;
 const { resolveSsl, secureConnectionString } = databaseModule;
 const { ApiResponse } = responseUtilModule;
+const { ValidationError } = appErrorModule;
 const { packageController } = packageControllerModule;
 const { z } = zodModule;
 const databasePool = databaseModule.default.default ?? databaseModule.default;
@@ -250,8 +253,48 @@ test('malformed JSON returns 400 and invalid login input returns validation deta
   });
   const invalidBody = await invalidResponse.json();
   assert.equal(invalidResponse.status, 400);
-  assert.equal(invalidBody.message, 'Validation Error');
+  assert.equal(invalidBody.message, 'Validation failed');
   assert.ok(Array.isArray(invalidBody.errors));
+  assert.ok(invalidBody.errors.some((issue) => issue.field === 'email'));
+});
+
+test('validation errors are logged without request body contents', () => {
+  const response = {
+    statusCode: 200,
+    body: undefined,
+    status(statusCode) {
+      this.statusCode = statusCode;
+      return this;
+    },
+    json(body) {
+      this.body = body;
+      return this;
+    },
+  };
+  const privateComment = 'private review content';
+
+  globalErrorHandler(
+    new ValidationError([{ field: 'category', message: 'Required' }]),
+    {
+      requestId: 'validation-test',
+      method: 'POST',
+      originalUrl: '/api/reviews',
+      body: { rating: 5, comment: privateComment },
+    },
+    response,
+    () => {},
+  );
+
+  assert.equal(response.statusCode, 400);
+  assert.equal(response.body.message, 'Validation failed');
+  assert.deepEqual(response.body.errors, [
+    { field: 'category', message: 'Required' },
+  ]);
+  const validationLog = loggedLines.find((line) =>
+    line.includes('validation-test'),
+  );
+  assert.ok(validationLog?.includes('"validationDetails"'));
+  assert.ok(!validationLog?.includes(privateComment));
 });
 
 test('validation middleware accepts and normalizes valid input', async () => {

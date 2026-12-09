@@ -24,6 +24,24 @@ export const globalErrorHandler = (
     ...(!isProduction ? { stack: err.stack } : {}),
   };
 
+  if (err instanceof ValidationError) {
+    logger.warn({
+      ...logFields,
+      errorMessage: 'Validation failed',
+      statusCode: 400,
+      method: req.method,
+      path: req.path,
+      validationDetails: JSON.stringify(err.errors),
+    });
+    ApiResponse.error({
+      res,
+      statusCode: 400,
+      message: 'Validation failed',
+      errors: err.errors,
+    });
+    return;
+  }
+
   if (err instanceof multer.MulterError) {
     logger.warn({ ...logFields, statusCode: 400 });
     let message = 'Kesalahan saat mengunggah file';
@@ -67,7 +85,6 @@ export const globalErrorHandler = (
       res,
       statusCode: err.statusCode,
       message: err.message,
-      ...(err instanceof ValidationError ? { errors: err.errors } : {}),
     });
     return;
   }
