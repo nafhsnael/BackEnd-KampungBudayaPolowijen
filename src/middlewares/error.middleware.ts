@@ -25,6 +25,24 @@ export const globalErrorHandler = (
   };
 
   if (err instanceof ValidationError) {
+    const body =
+      typeof req.body === 'object' &&
+      req.body !== null &&
+      !Array.isArray(req.body)
+        ? (req.body as Record<string, unknown>)
+        : {};
+    const safeBodySummary = {
+      fields: Object.keys(body).slice(0, 20),
+      ...(typeof body.category === 'string'
+        ? { category: body.category.slice(0, 64) }
+        : {}),
+      ...(typeof body.rating === 'number' && Number.isFinite(body.rating)
+        ? { rating: body.rating }
+        : {}),
+      ...(typeof body.comment === 'string'
+        ? { commentLength: body.comment.length }
+        : {}),
+    };
     logger.warn({
       ...logFields,
       errorMessage: 'Validation failed',
@@ -32,6 +50,7 @@ export const globalErrorHandler = (
       method: req.method,
       path: req.path,
       validationDetails: JSON.stringify(err.errors),
+      validationBody: JSON.stringify(safeBodySummary),
     });
     ApiResponse.error({
       res,

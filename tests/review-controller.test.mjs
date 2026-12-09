@@ -101,6 +101,96 @@ test('review creation stores and returns the selected category', async () => {
   assert.equal(response.body.data.category, 'event');
 });
 
+test('review creation defaults an omitted category to paket_kunjungan', async () => {
+  const insertedValues = [];
+  const database = {
+    async query(sql, values) {
+      if (sql.includes('INSERT INTO reviews')) {
+        insertedValues.push(...values);
+        return [{ affectedRows: 1 }, []];
+      }
+      return [[{
+        id: values[0],
+        userId: 'visitor-2',
+        category: 'paket_kunjungan',
+        rating: 4,
+        comment: 'Pengalaman kampung yang menyenangkan.',
+        createdAt: '2026-12-09T10:00:00Z',
+        updatedAt: '2026-12-09T10:00:00Z',
+        name: 'Pengunjung',
+        avatarUrl: null,
+      }], []];
+    },
+  };
+  const controller = new ReviewController(database);
+  const response = createResponse();
+  let nextError;
+
+  await controller.create(
+    {
+      auth: { userId: 'visitor-2' },
+      body: {
+        rating: 4,
+        comment: 'Pengalaman kampung yang menyenangkan.',
+      },
+    },
+    response,
+    (error) => {
+      nextError = error;
+    },
+  );
+
+  assert.equal(nextError, undefined);
+  assert.equal(response.statusCode, 201);
+  assert.equal(insertedValues[2], 'paket_kunjungan');
+  assert.equal(response.body.data.category, 'paket_kunjungan');
+});
+
+test('review creation trims and lowercases category before inserting', async () => {
+  const insertedValues = [];
+  const database = {
+    async query(sql, values) {
+      if (sql.includes('INSERT INTO reviews')) {
+        insertedValues.push(...values);
+        return [{ affectedRows: 1 }, []];
+      }
+      return [[{
+        id: values[0],
+        userId: 'visitor-3',
+        category: 'umkm',
+        rating: 4,
+        comment: 'Produk yang bagus.',
+        createdAt: '2026-12-09T10:00:00Z',
+        updatedAt: '2026-12-09T10:00:00Z',
+        name: 'Pengunjung',
+        avatarUrl: null,
+      }], []];
+    },
+  };
+  const controller = new ReviewController(database);
+  const response = createResponse();
+  let nextError;
+
+  await controller.create(
+    {
+      auth: { userId: 'visitor-3' },
+      body: {
+        category: ' UMKM ',
+        rating: 4,
+        comment: 'Produk yang bagus.',
+      },
+    },
+    response,
+    (error) => {
+      nextError = error;
+    },
+  );
+
+  assert.equal(nextError, undefined);
+  assert.equal(response.statusCode, 201);
+  assert.equal(insertedValues[2], 'umkm');
+});
+
 test('review summary returns zero rating and seven zero-count days when empty', async () => {
   const database = {
     async query(sql) {

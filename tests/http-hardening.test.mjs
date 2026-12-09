@@ -272,6 +272,7 @@ test('validation errors are logged without request body contents', () => {
     },
   };
   const privateComment = 'private review content';
+  const safeCategory = ' UMKM ';
 
   globalErrorHandler(
     new ValidationError([{ field: 'category', message: 'Required' }]),
@@ -279,7 +280,7 @@ test('validation errors are logged without request body contents', () => {
       requestId: 'validation-test',
       method: 'POST',
       originalUrl: '/api/reviews',
-      body: { rating: 5, comment: privateComment },
+      body: { category: safeCategory, rating: 5, comment: privateComment },
     },
     response,
     () => {},
@@ -294,6 +295,9 @@ test('validation errors are logged without request body contents', () => {
     line.includes('validation-test'),
   );
   assert.ok(validationLog?.includes('"validationDetails"'));
+  assert.ok(validationLog?.includes('"validationBody"'));
+  assert.ok(validationLog?.includes(safeCategory));
+  assert.ok(validationLog?.includes('"commentLength"'));
   assert.ok(!validationLog?.includes(privateComment));
 });
 
